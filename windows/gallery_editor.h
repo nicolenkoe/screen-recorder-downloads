@@ -34,7 +34,7 @@ static HWND galControl(const wchar_t *cls,const wchar_t *text,int id,DWORD style
 }
 static double galCurrentSeconds(void){
  if(galPlayer){PROPVARIANT p;PropVariantInit(&p);double at=galPosition;
-  if(SUCCEEDEG(IMFPMediaPlayer_GetPosition(galPlayer,&galPosition100ns,&p))){if(p.vt==VT_I8)at=p.hVal.QuadPart/10000000.;else if(p.vt==VT_UI8)at=p.uhVal.QuadPart/10000000.;}PropVariantClear(&p);return edit_clamp(at,galDuration);}
+  if(SUCCEEDED(IMFPMediaPlayer_GetPosition(galPlayer,&galPosition100ns,&p))){if(p.vt==VT_I8)at=p.hVal.QuadPart/10000000.;else if(p.vt==VT_UI8)at=p.uhVal.QuadPart/10000000.;}PropVariantClear(&p);return edit_clamp(at,galDuration);}
  double at=0;if(galFrameLockReady){EnterCriticalSection(&galFrameLock);at=galPreviewPosition;LeaveCriticalSection(&galFrameLock);}else at=galPreviewPosition;return edit_clamp(at,galDuration);
 }
 static void galUpdateClock(double seconds){
@@ -199,7 +199,7 @@ static void galDeleteFiles(int only,int forget){
 }
 static HWND galRenameDialog,galRenameEdit;static int galRenameAccepted;
 static LRESULT CALLBACK galRenameProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
- if(msg==WM_COMMAND&&(LOWORG(wp)==1||LOWORG(wp)==2)){galRenameAccepted=LOWORG(wp)==1;ShowWindow(w,SW_HIDE);return 0;}
+ if(msg==WM_COMMAND&&(LOWORD(wp)==1||LOWORD(wp)==2)){galRenameAccepted=LOWORD(wp)==1;ShowWindow(w,SW_HIDE);return 0;}
  if(msg==WM_CLOSE){galRenameAccepted=0;ShowWindow(w,SW_HIDE);return 0;}
  if(msg==WM_CTLCOLORSTATIC||msg==WM_CTLCOLOREDIT){SetTextColor((HDC)wp,UI_TEXT);SetBkColor((HDC)wp,UI_BG);return (LRESULT)uiBgBrush;}return DefWindowProcW(w,msg,wp,lp);
 }
@@ -221,7 +221,7 @@ static void galRenameFile(int only){
 }
 static void galOpenFolder(int only){
  int *indices=HeapAlloc(GetProcessHeap(),0,max(1,galFileCount)*sizeof(int));if(!indices)return;int n=galTargets(indices,only);
- if(n){PIDLIST_ABSOLUTE item=NULL;if(SUCCEEDEG(SHParseDisplayName(galFiles[indices[0]].path,NULL,&item,0,NULL))){SHOpenFolderAndSelectItems(item,0,NULL,0);CoTaskMemFree(item);}}HeapFree(GetProcessHeap(),0,indices);
+ if(n){PIDLIST_ABSOLUTE item=NULL;if(SUCCEEDED(SHParseDisplayName(galFiles[indices[0]].path,NULL,&item,0,NULL))){SHOpenFolderAndSelectItems(item,0,NULL,0);CoTaskMemFree(item);}}HeapFree(GetProcessHeap(),0,indices);
 }
 static void galActions(int only,POINT at){
  if(galJob)return;HMENU m=CreatePopupMenu();AppendMenuW(m,MF_STRING,1,L"Удалить файл(ы)…");AppendMenuW(m,MF_STRING,2,L"Переименовать…");AppendMenuW(m,MF_STRING,3,L"Показать в папке");AppendMenuW(m,MF_STRING,4,L"Убрать внешние видео из галереи");
@@ -396,16 +396,16 @@ static LRESULT CALLBACK galProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
  case WM_MOUSEWHEEL:SendMessageW(w,WM_VSCROLL,GET_WHEEL_DELTA_WPARAM(wp)>0?SB_LINEUP:SB_LINEDOWN,0);return 0;
  case WM_GETMINMAXINFO:((MINMAXINFO*)lp)->ptMinTrackSize=(POINT){G(1060),G(740)};return 0;
  case WM_CTLCOLORLISTBOX:case WM_CTLCOLOREDIT:case WM_CTLCOLORSTATIC:SetTextColor((HDC)wp,UI_TEXT);SetBkColor((HDC)wp,UI_BG);return (LRESULT)uiBgBrush;
- case WM_APP+51:{if(lp&&(IMFPMediaPlayer*)lp!=galPlayer)return 0;PROPVARIANT d;PropVariantInit(&d);if(galPlayer&&SUCCEEDEG(IMFPMediaPlayer_GetDuration(galPlayer,&galPosition100ns,&d))){double duration=d.vt==VT_UI8?d.uhVal.QuadPart/10000000.:d.vt==VT_I8?d.hVal.QuadPart/10000000.:galDuration;if(fabs(duration-galDuration)>.1){galDuration=duration;galRanges[0].end=duration;galSyncRangeFields();}galUpdateClock(galCurrentSeconds());}PropVariantClear(&d);return 0;}
+ case WM_APP+51:{if(lp&&(IMFPMediaPlayer*)lp!=galPlayer)return 0;PROPVARIANT d;PropVariantInit(&d);if(galPlayer&&SUCCEEDED(IMFPMediaPlayer_GetDuration(galPlayer,&galPosition100ns,&d))){double duration=d.vt==VT_UI8?d.uhVal.QuadPart/10000000.:d.vt==VT_I8?d.hVal.QuadPart/10000000.:galDuration;if(fabs(duration-galDuration)>.1){galDuration=duration;galRanges[0].end=duration;galSyncRangeFields();}galUpdateClock(galCurrentSeconds());}PropVariantClear(&d);return 0;}
  case WM_APP+52:if(lp&&(IMFPMediaPlayer*)lp!=galPlayer)return 0;galUnload();galPreviewStart(galPosition,0);SetWindowTextW(galStatus,L"Предпросмотр без звука. Полный звук — «Открыть снаружи».");return 0;
  case WM_APP+53:if(!galDragging)galUpdateClock(galCurrentSeconds());return 0;
  case WM_APP+54:InvalidateRect(galFilm,NULL,FALSE);return 0;
  case WM_APP+55:{GalBrowserImage *image=(GalBrowserImage*)lp;if(image->index>=0&&image->index<galFileCount){HBITMAP bitmap=galImageBitmap(image->pixels);if(bitmap){int i=ImageList_Add(galImages,bitmap,NULL);LVITEMW item={0};item.mask=LVIF_IMAGE;item.iItem=image->index;item.iImage=i;SendMessageW(galList,LVM_SETITEMW,0,(LPARAM)&item);DeleteObject(bitmap);}}HeapFree(GetProcessHeap(),0,image);return 0;}
  case WM_CONTEXTMENU:{POINT p={GET_X_LPARAM(lp),GET_Y_LPARAM(lp)};if((HWND)wp==galFilm){if(p.x==-1){RECT r;GetWindowRect(galFilm,&r);p=(POINT){r.left+G(20),r.top+G(20)};}galSavePiece(p);return 0;}if((HWND)wp==galList){POINT client=p;ScreenToClient(galList,&client);LVHITTESTINFO hit={0};hit.pt=client;int i=ListView_HitTest(galList,&hit);galActions(i,p);return 0;}break;}
  case WM_NOTIFY:{NMHDR *h=(NMHDR*)lp;if(h->hwndFrom==galList&&h->code==LVN_ITEMCHANGED&&!galBuilding){NMLISTVIEW *n=(NMLISTVIEW*)lp;galBrowserSelection();if(!galJob&&(n->uNewState&LVIS_SELECTED)&&!(n->uOldState&LVIS_SELECTED)&&n->iItem>=0&&n->iItem<galFileCount)galLoad(galFiles[n->iItem].path);}return 0;}
- case WM_HSCROLL:{if((HWND)lp==galSeek&&galDuration>0){double at=galDuration*SendMessageW(galSeek,TBM_GETPOS,0,0)/10000.;galDragging=LOWORG(wp)==TB_THUMBTRACK;galUpdateClock(at);if(!galDragging)galPositionTo(at);}return 0;}
+ case WM_HSCROLL:{if((HWND)lp==galSeek&&galDuration>0){double at=galDuration*SendMessageW(galSeek,TBM_GETPOS,0,0)/10000.;galDragging=LOWORD(wp)==TB_THUMBTRACK;galUpdateClock(at);if(!galDragging)galPositionTo(at);}return 0;}
  case WM_COMMAND:{
-  int id=LOWORG(wp),code=HIWORG(wp);
+  int id=LOWORD(wp),code=HIWORD(wp);
   if((id==114||id==115)&&code==EN_CHANGE&&!galEditing&&galDuration>0){if(galReadRangeEdits()){galFillRanges();galUpdateEstimate();InvalidateRect(galFilm,NULL,FALSE);}return 0;}
   if(id==102&&galInput[0]){if(galPlayer){MFP_MEDIAPLAYER_STATE state;IMFPMediaPlayer_GetState(galPlayer,&state);if(state==MFP_MEDIAPLAYER_STATE_PLAYING)IMFPMediaPlayer_Pause(galPlayer);else IMFPMediaPlayer_Play(galPlayer);}else if(!galPreviewThread||WaitForSingleObject(galPreviewThread,0)==WAIT_OBJECT_0)galPreviewStart(0,1);else InterlockedExchange(&galPreviewPaused,!galPreviewPaused);galUpdateClock(galCurrentSeconds());}
   if(id==103&&galInput[0])ShellExecuteW(w,L"open",galInput,NULL,NULL,SW_SHOWNORMAL);
@@ -429,7 +429,7 @@ static LRESULT CALLBACK galProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
 static void galShow(const wchar_t *path){
  if(gal){ShowWindow(gal,SW_RESTORE);SetForegroundWindow(gal);if(path&&*path)galRefresh(path);return;}
  galImageInit(&galFilmJob);galImageInit(&galBrowserJob);galImportsFile(0);
- wchar_t videos[MAX_PATH]=L"";if(FAILEG(SHGetFolderPathW(NULL,CSIDL_MYVIDEO,NULL,SHGFP_TYPE_CURRENT,videos))||!videos[0]){GetEnvironmentVariableW(L"USERPROFILE",videos,MAX_PATH-32);wcscat(videos,L"\\Videos");}swprintf(galFolder,4096,L"%ls\\ScreenRecorder",videos);CreateDirectoryW(galFolder,NULL);
+ wchar_t videos[MAX_PATH]=L"";if(FAILED(SHGetFolderPathW(NULL,CSIDL_MYVIDEO,NULL,SHGFP_TYPE_CURRENT,videos))||!videos[0]){GetEnvironmentVariableW(L"USERPROFILE",videos,MAX_PATH-32);wcscat(videos,L"\\Videos");}swprintf(galFolder,4096,L"%ls\\ScreenRecorder",videos);CreateDirectoryW(galFolder,NULL);
  WNDCLASSW c={0};c.lpfnWndProc=galProc;c.hInstance=GetModuleHandleW(NULL);c.lpszClassName=L"RecorderGallery";c.hbrBackground=uiBgBrush;c.hCursor=LoadCursorW(NULL,IDC_ARROW);RegisterClassW(&c);c.lpfnWndProc=galVideoProc;c.lpszClassName=L"RecorderPlaybackSurface";RegisterClassW(&c);c.lpfnWndProc=galFilmProc;c.lpszClassName=L"RecorderFilmstrip";c.hCursor=LoadCursorW(NULL,IDC_SIZEWE);RegisterClassW(&c);c.lpfnWndProc=galRulerProc;c.lpszClassName=L"RecorderTimeRuler";RegisterClassW(&c);
  RECT work;SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);gal=CreateWindowExW(0,L"RecorderGallery",L"Галерея · просмотр и обрезка",WS_OVERLAPPEDWINDOW|WS_VSCROLL,max(work.left,G(15)),max(work.top,G(15)),min(G(1280),work.right-work.left-G(30)),min(G(980),work.bottom-work.top-G(30)),window,NULL,c.hInstance,NULL);uiDarkTitleBar(gal);SetClassLongPtrW(gal,GCLP_HBRBACKGROUND,(LONG_PTR)uiBgBrush);
  galList=galControl(WC_LISTVIEWW,L"",101,LVS_REPORT|LVS_SHOWSELALWAYS|WS_TABSTOP);ListView_SetBkColor(galList,UI_BG);ListView_SetTextBkColor(galList,UI_BG);ListView_SetTextColor(galList,UI_TEXT);ListView_SetExtendedListViewStyle(galList,LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);LVCOLUMNW column={0};column.mask=LVCF_TEXT|LVCF_WIDTH;column.pszText=L"Название";column.cx=G(260);SendMessageW(galList,LVM_INSERTCOLUMNW,0,(LPARAM)&column);column.pszText=L"Дата";column.cx=G(120);SendMessageW(galList,LVM_INSERTCOLUMNW,1,(LPARAM)&column);column.pszText=L"Размер";column.cx=G(100);SendMessageW(galList,LVM_INSERTCOLUMNW,2,(LPARAM)&column);
