@@ -27,6 +27,8 @@ def wait(fn,seconds=25):
   time.sleep(.1)
  raise AssertionError('window/control did not respond')
 def msg(h,cmd):u.PostMessageW(h,0x111,cmd,0)
+def text(h):
+ buffer=C.create_unicode_buffer(4096);send(h,0x000d,4096,C.addressof(buffer));return buffer.value
 def select(h,index):
  pid=W.DWORD();u.GetWindowThreadProcessId(h,C.byref(pid));ph=k.OpenProcess(0x38,False,pid.value);assert ph
  mem=k.VirtualAllocEx(ph,None,C.sizeof(Item),0x3000,4);assert mem
@@ -61,11 +63,11 @@ try:
    choose_scale(3,100);print('PASS: shared editor scale 75 percent and restore 100 percent',flush=True)
    # Save/quality remain on-screen, export is playable and below the upload cap.
    client=W.RECT();u.GetClientRect(g,C.byref(client));save=u.GetDlgItem(g,104);rect=W.RECT();u.GetWindowRect(save,C.byref(rect));point=W.POINT(rect.left,rect.bottom);u.ScreenToClient(g,C.byref(point));assert point.y<=client.bottom
-   before_export=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:bool(set(folder.glob('*.mp4'))-before_export),45);exported=next(iter(set(folder.glob('*.mp4'))-before_export));assert exported.stat().st_size<=32000000
+   before_export=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:'Копия сохранена' in text(u.GetDlgItem(g,0)),45);exported=next(iter(set(folder.glob('*.mp4'))-before_export));assert exported.stat().st_size<=32000000
    S.run([str(ff),'-v','error','-i',str(exported),'-f','null','-'],check=True,timeout=20);print('PASS: sticky Save and playable <=32,000,000-byte export',exported.stat().st_size,flush=True)
    # Low resolution and optional independent <=32MB parts.
    quality=u.GetDlgItem(g,149);send(quality,0x14e,1,0);msg(g,149|(1<<16));msg(g,152);time.sleep(.2)
-   split_before=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:bool(set(folder.glob('*.mp4'))-split_before),45)
+   split_before=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:'Сохранено частей' in text(u.GetDlgItem(g,0)),45)
    assert len(set(folder.glob('*.mp4'))-split_before)>=2
    for part in set(folder.glob('*.mp4'))-split_before:
     assert 0<part.stat().st_size<=32000000;S.run([str(ff),'-v','error','-i',str(part),'-f','null','-'],check=True,timeout=20)
