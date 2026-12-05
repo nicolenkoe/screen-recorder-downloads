@@ -54,8 +54,8 @@ jobs:
       - run: bash scripts/build-windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-3.1.5
-          path: build/windows/ScreenRecorder-Windows-3.1.5.exe
+          name: windows-3.1.6
+          path: build/windows/ScreenRecorder-Windows-3.1.6.exe
   windows-ui:
     needs: windows
     runs-on: windows-latest
@@ -69,7 +69,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: windows-3.1.5
+          name: windows-3.1.6
           path: binary
       - name: Verify native gallery open, playback, selection and close
         run: python tests/windows-gallery-smoke.py (Get-ChildItem binary/*.exe).FullName
@@ -77,6 +77,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view windows-3.1.5 *> $null
+          gh release view windows-3.1.6 *> $null
           if ($LASTEXITCODE -eq 0) { Write-Output 'Keeping existing release immutable'; exit 0 }
-          gh release create windows-3.1.5 binary/ScreenRecorder-Windows-3.1.5.exe --prerelease --title "Windows 3.1.5 (тестовая)" --notes "Adds 60% and 90% shared scales and adaptive editor grouping, including scaled thumbnails and timeline labels. Replaces unreliable size guesses with Calculate size: actual encoding, measured file size, and cached byte-for-byte Save. The <=32 MB single-file mode searches for higher quality based on actual encoded size rather than a rough bitrate budget. Complex videos may need several encoding passes. Multiple playable <=32 MB parts remain available. Native Windows checks cover scale/layout, measured-versus-saved size, multipart exports, fresh recordings and desktop shortcut launch."
+          gh release create windows-3.1.6 binary/ScreenRecorder-Windows-3.1.6.exe --prerelease --title "Windows 3.1.6 (тестовая)" --notes "Adds 60% and 90% shared scales and adaptive editor grouping, including scaled thumbnails and timeline labels. Replaces unreliable size guesses with Calculate size: actual encoding, measured file size, and cached byte-for-byte Save. The <=32 MB single-file mode searches for higher quality based on actual encoded size rather than a rough bitrate budget. Complex videos may need several encoding passes. Multiple playable <=32 MB parts remain available. Native Windows checks cover scale/layout, measured-versus-saved size, multipart exports, fresh recordings and desktop shortcut launch."

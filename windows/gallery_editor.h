@@ -12,7 +12,7 @@ static HWND galExportQuality,galEstimate,galScaleButton,galSplitCheck;static int
 static int galLimited(int q){return q==0||q>=4;}
 static int galHeight(int q){return q==4?480:q==5?360:q==6?240:q==0||q==3?720:0;}
 static double galCap(int q){return q==4?800000:q==5?450000:q==6?220000:q==1?8000000:q==2?3000000:q==3?700000:6000000;}
-static HWND galCalculateButton;static int galCalculateOnly,galCacheValid,galSearchCrf=18,galSearchLo=6,galSearchHi=46,galBestValid;
+static HWND galCalculateButton;static int galCalculateOnly,galCacheValid,galSearchCrf=18,galSearchLo=1,galSearchHi=46,galBestValid;
 static ULONGLONG galCacheBytes;
 static wchar_t galCachePath[4200],galBestPath[4200];
 static void galClearCache(void){if(galCacheValid)DeleteFileW(galCachePath);galCacheValid=0;}
@@ -295,7 +295,7 @@ static void galExportPlan(const EditRange *keep,int count,int single){
  FILE *filter=_wfopen(galFilterPath,L"wb");if(!filter){MessageBoxW(gal,L"Нет доступа к папке временных файлов.",L"Сохранение",MB_OK);return;}int quality=(int)SendMessageW(galExportQuality,CB_GETCURSEL,0,0);int valid=edit_write_graph_scaled(filter,keep,count,galHasAudio,galHeight(quality));if(fclose(filter)!=0)valid=0;if(!valid)return;
  galExportLength=0;for(int i=0;i<count;i++)galExportLength+=keep[i].end-keep[i].start;
  galSplitExport=SendMessageW(galSplitCheck,BM_GETCHECK,0,0)==BST_CHECKED;
- if(!galExportRetry){galSearchCrf=18;galSearchLo=6;galSearchHi=46;galBestValid=0;swprintf(galBestPath,4200,L"%ls\\best_%llu.mp4",appDir,id);}double ab=galLimited(quality)||galSplitExport?64000:160000;galEncodeBitrate=galSplitExport?galCap(quality)*pow(.75,galExportRetry):galLimited(quality)?min(galCap(quality),(32000000.*8*.85/galExportLength-ab)*pow(.75,galExportRetry)):0;
+ if(!galExportRetry){galSearchCrf=18;galSearchLo=1;galSearchHi=46;galBestValid=0;swprintf(galBestPath,4200,L"%ls\\best_%llu.mp4",appDir,id);}double ab=galLimited(quality)||galSplitExport?64000:160000;galEncodeBitrate=galSplitExport?galCap(quality)*pow(.75,galExportRetry):galLimited(quality)?min(galCap(quality),(32000000.*8*.85/galExportLength-ab)*pow(.75,galExportRetry)):0;
  if(galSplitExport&&galEncodeBitrate<16000){SetWindowTextW(galStatus,L"Для лимита 32 МБ выбран слишком длинный фрагмент. Укоротите его или выберите обычное качество.");DeleteFileW(galFilterPath);return;}
  wchar_t videoOptions[220];if(galSplitExport)swprintf(videoOptions,220,L"-preset veryfast -b:v %.0f -maxrate %.0f -bufsize %.0f",galEncodeBitrate,galEncodeBitrate,galEncodeBitrate*2);else swprintf(videoOptions,220,L"-preset fast -crf %d",galLimited(quality)?galSearchCrf:quality==1?18:quality==3?30:23);
  wchar_t cmd[24000];swprintf(cmd,24000,L"\"%ls\" -hide_banner -nostdin -n -progress \"%ls\" -i \"%ls\" -filter_complex_script \"%ls\" -map \"%ls\" %ls -c:v libx264 %ls -threads 2 -pix_fmt yuv420p %ls -movflags +faststart \"%ls\"",ffmpeg,galProgressPath,galInput,galFilterPath,galHeight(quality)?L"[vscaled]":L"[vout]",galHasAudio?L"-map \"[aout]\"":L"",videoOptions,galHasAudio?(galLimited(quality)||galSplitExport?L"-c:a aac -b:a 64k":L"-c:a aac -b:a 160k"):L"-an",galTemp);
@@ -414,7 +414,7 @@ static void galExportTick(void){
     if(bytes<=32000000){if(MoveFileExW(galTemp,galBestPath,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){galBestValid=1;galSearchHi=galSearchCrf-1;}else code=1;}
     else{DeleteFileW(galTemp);galSearchLo=galSearchCrf+1;}
     if(code==0&&galSearchLo<=galSearchHi&&galExportRetry<7){
-     galSearchCrf=galBestValid&&galSearchLo==6?6:(galSearchLo+galSearchHi)/2;galExportRetry++;DeleteFileW(galFilterPath);DeleteFileW(galProgressPath);galExportPlan(galRetryRanges,galRetryCount,galSingleExport);SetWindowTextW(galStatus,L"Подбираем более высокое качество по фактическому размеру…");return;
+     galSearchCrf=galBestValid&&galSearchLo==1?1:(galSearchLo+galSearchHi)/2;galExportRetry++;DeleteFileW(galFilterPath);DeleteFileW(galProgressPath);galExportPlan(galRetryRanges,galRetryCount,galSingleExport);SetWindowTextW(galStatus,L"Подбираем более высокое качество по фактическому размеру…");return;
     }
     if(code==0&&(!galBestValid||!MoveFileExW(galBestPath,galTemp,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))){SetWindowTextW(galStatus,L"Не удалось уложить в 32 МБ. Уменьшите разрешение или включите разбиение.");return;}
    }

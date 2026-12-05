@@ -132,7 +132,7 @@ static void uiCaptureDiagram(HDC dc,int mode){
 static void uiAnimateDiagram(void){if(uiIdle){RECT r={U(50)-uiScrollX,U(265)-uiScrollY,U(575)-uiScrollX,U(487)-uiScrollY};InvalidateRect(window,&r,FALSE);}}
 
 static void uiPaint(void){PAINTSTRUCT paint;HDC dc=BeginPaint(window,&paint);RECT r;GetClientRect(window,&r);FillRect(dc,&r,uiBgBrush);
- uiText(dc,L"Запись экрана 3.1.5",90,20,650,36,uiFont,UI_TEXT,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
+ uiText(dc,L"Запись экрана 3.1.6",90,20,650,36,uiFont,UI_TEXT,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
  int lx=U(28)-uiScrollX,ly=U(16)-uiScrollY;HPEN pen=CreatePen(PS_SOLID,U(4),UI_MINT);HGDIOBJ op=SelectObject(dc,pen),ob=SelectObject(dc,GetStockObject(NULL_BRUSH));RoundRect(dc,lx+U(21),ly+U(4),lx+U(57),ly+U(36),U(6),U(6));MoveToEx(dc,lx+U(41),ly+U(36),NULL);LineTo(dc,lx+U(41),ly+U(44));MoveToEx(dc,lx+U(29),ly+U(44),NULL);LineTo(dc,lx+U(53),ly+U(44));SelectObject(dc,op);DeleteObject(pen);pen=CreatePen(PS_SOLID,U(4),UI_TEXT);SelectObject(dc,pen);RoundRect(dc,lx+U(4),ly+U(19),lx+U(29),ly+U(55),U(7),U(7));HBRUSH red=CreateSolidBrush(RGB(255,38,62));SelectObject(dc,red);Ellipse(dc,lx+U(11),ly+U(30),lx+U(23),ly+U(42));SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(pen);DeleteObject(red);
  uiText(dc,L"Запишите то, что важно",30,85,950,46,uiTitleFont,UI_TEXT,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
  uiText(dc,L"Выберите режим захвата и источники звука.",30,137,950,34,uiFont,UI_MUTED,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
