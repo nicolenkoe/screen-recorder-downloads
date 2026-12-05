@@ -254,9 +254,9 @@ static void galRefresh(const wchar_t *selected){
 static void galLoad(const wchar_t *path){
  if(galJob)return;galImageStop(&galFilmJob);galUnload();wcsncpy(galInput,path,4095);galDuration=galProbe();galPosition=0;galRangeCount=1;galActiveRange=0;galRanges[0]=(EditRange){0,galDuration};galSyncRangeFields();galSetMode(0);galUpdateClock(0);
  if(galDuration<=0){EnableWindow(galSave,FALSE);SetWindowTextW(galStatus,L"Не удалось прочитать видео: файл пуст, повреждён или ещё сохраняется. Выберите другой файл.");InvalidateRect(galVideo,NULL,TRUE);return;}
- typedef HRESULT (WINAPI *Factory)(LPCWSTR,BOOL,MFP_CREATION_OPTIONS,IMFPMediaPlayerCallback*,HWND,IMFPMediaPlayer**);static HMODULE library;static Factory factory;if(!library){library=LoadLibraryW(L"mfplay.dll");if(library)factory=(Factory)(void*)GetProcAddress(library,"MFPCreateMediaPlayer");}
- HRESULT hr=factory?factory(NULL,FALSE,0,&galCallback,galVideo,&galPlayer):E_NOTIMPL;if(SUCCEEDED(hr))hr=IMFPMediaPlayer_CreateMediaItemFromURL(galPlayer,galInput,FALSE,0,NULL);
- if(FAILED(hr)){galUnload();galPreviewStart(0,0);SetWindowTextW(galStatus,L"Предпросмотр без звука. Полный звук — «Открыть снаружи».");}
+ /* Decode untrusted/video-driver-dependent content only in the isolated FFmpeg
+    child. A decoder failure must not terminate the recorder or gallery. */
+ galPreviewStart(0,0);SetWindowTextW(galStatus,L"Безопасный предпросмотр без звука. Просмотр со звуком — «Открыть снаружи».");
  if(galDuration>0)galFilmStart();else SetWindowTextW(galStatus,L"Не удалось прочитать видео. Проверьте файл или выберите другой.");
  EnableWindow(galSave,galDuration>0);InvalidateRect(galRuler,NULL,TRUE);InvalidateRect(galVideo,NULL,TRUE);
 }

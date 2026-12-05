@@ -54,8 +54,8 @@ jobs:
       - run: bash scripts/build-windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-3.1.2
-          path: build/windows/ScreenRecorder-Windows-3.1.2.exe
+          name: windows-3.1.3
+          path: build/windows/ScreenRecorder-Windows-3.1.3.exe
   windows-ui:
     needs: windows
     runs-on: windows-latest
@@ -69,7 +69,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: windows-3.1.2
+          name: windows-3.1.3
           path: binary
       - name: Verify native gallery open, playback, selection and close
         run: python tests/windows-gallery-smoke.py (Get-ChildItem binary/*.exe).FullName
@@ -77,6 +77,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view windows-3.1.2 *> $null
+          gh release view windows-3.1.3 *> $null
           if ($LASTEXITCODE -eq 0) { Write-Output 'Keeping existing release immutable'; exit 0 }
-          gh release create windows-3.1.2 binary/ScreenRecorder-Windows-3.1.2.exe --prerelease --title "Windows 3.1.2 (тестовая)" --notes "Fixes concurrent preview/thumbnail pipe handle inheritance and preview shutdown resource lifetime. Native Windows regression check covers short recordings, repeated video selection, playback, gallery close/reopen and clean application exit before publication. Includes 25/50/75 percent scales. Real-device capture remains unverified."
+          gh release create windows-3.1.3 binary/ScreenRecorder-Windows-3.1.3.exe --prerelease --title "Windows 3.1.3 (тестовая)" --notes "Safe preview decodes video in an isolated FFmpeg process, bypassing in-process Media Foundation codecs. Safe preview is silent; Open externally provides playback with sound. Adds an automatic per-user desktop shortcut to a persistent local copy, updated when a newer downloaded build is first launched; this does not automatically download releases. Older builds cannot downgrade the shortcut target. Includes a small crash-code log without video content. Native Windows recording/gallery/shortcut tests gate publication."

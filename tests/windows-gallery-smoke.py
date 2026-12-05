@@ -35,7 +35,14 @@ def select(h,index):
    item=Item();item.state=state;item.stateMask=3;assert k.WriteProcessMemory(ph,mem,C.byref(item),C.sizeof(item),None);send(h,0x102b,i,mem)
  finally:k.VirtualFreeEx(ph,mem,0,0x8000);k.CloseHandle(ph)
 try:
- main=wait(lambda:u.FindWindowW('ScreenRecorderNative',None));msg(main,3);g=wait(lambda:u.FindWindowW('RecorderGallery',None));time.sleep(.5);u.PostMessageW(g,0x10,0,0);wait(lambda:not u.FindWindowW('RecorderGallery',None))
+ main=wait(lambda:u.FindWindowW('ScreenRecorderNative',None))
+ import winreg
+ with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\ScreenRecorder') as key:installed=pathlib.Path(winreg.QueryValueEx(key,'InstallPath')[0])
+ with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as key:desktop=pathlib.Path(os.path.expandvars(winreg.QueryValueEx(key,'Desktop')[0]))
+ link=desktop/'Запись экрана.lnk';assert installed.is_file() and link.is_file();os.environ['RECORDER_TEST_LINK']=str(link)
+ target=S.check_output(['powershell','-NoProfile','-Command',"(New-Object -ComObject WScript.Shell).CreateShortcut($env:RECORDER_TEST_LINK).TargetPath"],text=True).strip();assert pathlib.Path(target)==installed
+ print('PASS: desktop shortcut resolves to persistent installed EXE',flush=True)
+ msg(main,3);g=wait(lambda:u.FindWindowW('RecorderGallery',None));time.sleep(.5);u.PostMessageW(g,0x10,0,0);wait(lambda:not u.FindWindowW('RecorderGallery',None))
  ff=pathlib.Path(os.environ['LOCALAPPDATA'])/'ScreenRecorder/ffmpeg-7.1-bundled.exe';folder=pathlib.Path(os.environ['USERPROFILE'])/'Videos/ScreenRecorder';folder.mkdir(parents=True,exist_ok=True)
  for i,d in enumerate([.4,2,6]):S.run([str(ff),'-v','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=15','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t',str(d),'-c:v','libx264','-threads','2','-pix_fmt','yuv420p','-c:a','aac',str(folder/f'fixture_{i}.mp4')],check=True)
  for cycle in range(3):
@@ -56,5 +63,9 @@ try:
  S.run([str(ff),'-v','error','-i',str(new),'-f','null','-'],check=True,timeout=20)
  msg(g,102);time.sleep(1);alive();u.PostMessageW(g,0x10,0,0);wait(lambda:not u.FindWindowW('RecorderGallery',None));print('PASS: record screen, save playable MP4, open/play fresh recording, close gallery',flush=True)
  u.PostMessageW(main,0x10,0,0);p.wait(timeout=15);assert p.returncode==0;print('PASS: application exits cleanly',flush=True)
+ source=pathlib.Path(sys.argv[1]);moved=source.with_suffix('.download-disabled');source.rename(moved)
+ try:
+  p=S.Popen([str(installed)]);main=wait(lambda:u.FindWindowW('ScreenRecorderNative',None));u.PostMessageW(main,0x10,0,0);p.wait(timeout=15);assert p.returncode==0;print('PASS: installed shortcut target launches after downloaded EXE is moved',flush=True)
+ finally:moved.rename(source)
 finally:
  if p.poll() is None:p.kill()

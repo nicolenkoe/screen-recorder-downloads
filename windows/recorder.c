@@ -45,6 +45,11 @@ static wchar_t appDir[MAX_PATH],ffmpeg[MAX_PATH],output[4096],logfile[4200];
 static wchar_t videoPath[4200],micPath[4200],systemPath[4200],muxPath[4200];
 static const wchar_t mixFilter[]=L"[1:a]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo[m];[2:a]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo[s];[m][s]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95:level=0:latency=1";
 static const wchar_t singleFilter[]=L"[1:a]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo";
+#include "desktop_shortcut.h"
+static LONG WINAPI appCrashLog(EXCEPTION_POINTERS *e){
+ wchar_t path[4096];swprintf(path,4096,L"%ls\last-crash.txt",appDir);HANDLE f=CreateFileW(path,GENERIC_WRITE,FILE_SHARE_READ,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+ if(f!=INVALID_HANDLE_VALUE){char text[512];MEMORY_BASIC_INFORMATION info={0};VirtualQuery(e->ExceptionRecord->ExceptionAddress,&info,sizeof(info));int n=snprintf(text,sizeof(text),"Screen Recorder 3.1.3\r\nException: 0x%08lx\r\nModule offset: 0x%llx\r\n",e->ExceptionRecord->ExceptionCode,(unsigned long long)((UINT_PTR)e->ExceptionRecord->ExceptionAddress-(UINT_PTR)info.AllocationBase));DWORD written;if(n>0)WriteFile(f,text,(DWORD)n,&written,NULL);CloseHandle(f);}return EXCEPTION_EXECUTE_HANDLER;
+}
 #include "ui.h"
 #include "windowpicker.h"
 #include "gallery.h"
@@ -335,11 +340,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR line,int show) {
     if(!GetEnvironmentVariableW(L"LOCALAPPDATA",appDir,MAX_PATH-32)) return 1;
     wcscat(appDir,L"\\ScreenRecorder"); CreateDirectoryW(appDir,NULL); swprintf(ffmpeg,MAX_PATH,L"%ls\\ffmpeg-7.1-bundled.exe",appDir);
     appJob=CreateJobObjectW(NULL,NULL);if(appJob){JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits={0};limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;if(!SetInformationJobObject(appJob,JobObjectExtendedLimitInformation,&limits,sizeof(limits))){CloseHandle(appJob);appJob=NULL;}}
-    CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
+    CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);SetUnhandledExceptionFilter(appCrashLog);appDesktopShortcut();
     INITCOMMONCONTROLSEX common={sizeof(common),ICC_BAR_CLASSES};InitCommonControlsEx(&common);uiReadSettings();uiApplyTheme(uiThemeIndex);
     WNDCLASSW wc={0}; wc.lpfnWndProc=proc; wc.hInstance=instance; wc.lpszClassName=L"ScreenRecorderNative";
     wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(201));wc.hbrBackground=uiBgBrush; wc.hCursor=LoadCursorW(NULL,IDC_ARROW); RegisterClassW(&wc);
-    window=CreateWindowExW(0,wc.lpszClassName,L"Запись экрана 3.1.2 — запись и редактор",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_HSCROLL|WS_VSCROLL,CW_USEDEFAULT,CW_USEDEFAULT,1040,800,NULL,NULL,instance,NULL);
+    window=CreateWindowExW(0,wc.lpszClassName,L"Запись экрана 3.1.3 — запись и редактор",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_HSCROLL|WS_VSCROLL,CW_USEDEFAULT,CW_USEDEFAULT,1040,800,NULL,NULL,instance,NULL);
     typedef UINT(WINAPI *DpiWindow)(HWND);DpiWindow currentDpi=(DpiWindow)(void*)GetProcAddress(GetModuleHandleW(L"user32.dll"),"GetDpiForWindow");if(currentDpi){UINT dpiValue=currentDpi(window);if(dpiValue)uiDpi=(int)dpiValue;}
     uiDarkTitleBar(window);uiThemeButton=uiAdd(L"Внешний вид",730,14,145,32,11,L"BUTTON",WS_TABSTOP);
     uiFontButton=uiAdd(L"Масштаб",890,14,100,32,7,L"BUTTON",WS_TABSTOP);
