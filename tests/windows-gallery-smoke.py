@@ -50,6 +50,15 @@ try:
   for i in [0,1,2,1,0]:
    select(lst,i);time.sleep(.8);alive();msg(g,102);time.sleep(.5);alive();msg(g,102)
   if cycle==0:
+   original=W.RECT();u.GetWindowRect(g,C.byref(original));u.SetForegroundWindow(g)
+   def choose_scale(index,percent):
+    msg(g,151);time.sleep(.4)
+    for key in [0x24]+[0x28]*index+[0x0d]:u.keybd_event(key,0,0,0);u.keybd_event(key,0,2,0)
+    def selected():
+     with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\ScreenRecorder') as key:return winreg.QueryValueEx(key,'FontPercent')[0]==percent
+    wait(selected);time.sleep(.3)
+   choose_scale(2,75);smaller=W.RECT();u.GetWindowRect(g,C.byref(smaller));assert smaller.right-smaller.left<original.right-original.left
+   choose_scale(3,100);print('PASS: shared editor scale 75 percent and restore 100 percent',flush=True)
    # Save/quality remain on-screen, export is playable and below the upload cap.
    client=W.RECT();u.GetClientRect(g,C.byref(client));save=u.GetDlgItem(g,104);rect=W.RECT();u.GetWindowRect(save,C.byref(rect));point=W.POINT(rect.left,rect.bottom);u.ScreenToClient(g,C.byref(point));assert point.y<=client.bottom
    before_export=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:bool(set(folder.glob('*.mp4'))-before_export),45);exported=next(iter(set(folder.glob('*.mp4'))-before_export));assert exported.stat().st_size<=32000000
