@@ -40,7 +40,7 @@ try:
  with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\ScreenRecorder') as key:installed=pathlib.Path(winreg.QueryValueEx(key,'InstallPath')[0])
  with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as key:desktop=pathlib.Path(os.path.expandvars(winreg.QueryValueEx(key,'Desktop')[0]))
  link=desktop/'Запись экрана.lnk';assert installed.is_file() and link.is_file();os.environ['RECORDER_TEST_LINK']=str(link)
- target=S.check_output(['powershell','-NoProfile','-Command',"(New-Object -ComObject WScript.Shell).CreateShortcut($env:RECORDER_TEST_LINK).TargetPath"],text=True).strip();assert pathlib.Path(target)==installed
+ target=S.check_output(['powershell','-NoProfile','-Command',"(New-Object -ComObject WScript.Shell).CreateShortcut($env:RECORDER_TEST_LINK).TargetPath"],text=True).strip();print('Shortcut target:',repr(target),'installed:',repr(str(installed)),flush=True);assert os.path.samefile(target,installed), (target,str(installed))
  print('PASS: desktop shortcut resolves to persistent installed EXE',flush=True)
  msg(main,3);g=wait(lambda:u.FindWindowW('RecorderGallery',None));time.sleep(.5);u.PostMessageW(g,0x10,0,0);wait(lambda:not u.FindWindowW('RecorderGallery',None))
  ff=pathlib.Path(os.environ['LOCALAPPDATA'])/'ScreenRecorder/ffmpeg-7.1-bundled.exe';folder=pathlib.Path(os.environ['USERPROFILE'])/'Videos/ScreenRecorder';folder.mkdir(parents=True,exist_ok=True)
