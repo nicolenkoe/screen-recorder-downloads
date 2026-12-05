@@ -45,7 +45,7 @@ static void galUpdateClock(double seconds){
  galPosition=edit_clamp(seconds,galDuration);wchar_t a[64],b[64],text[200];edit_time(a,64,galPosition,1);edit_time(b,64,galDuration,1);
  swprintf(text,200,L"%ls / %ls   ·   %.3f с",a,b,galPosition);SetWindowTextW(galClock,text);
  if(!galDragging)SendMessageW(galSeek,TBM_SETPOS,TRUE,galDuration>0?(LPARAM)(galPosition*10000/galDuration):0);
- InvalidateRect(galFilm,NULL,FALSE);galUpdateEstimate();
+ InvalidateRect(galFilm,NULL,FALSE);
 }
 static void galPositionTo(double at){
  at=edit_clamp(at,galDuration);if(galPlayer)IMFPMediaPlayer_Pause(galPlayer);galSeekTo(at>=galDuration&&galDuration>0?max(0,galDuration-.04):at);galUpdateClock(at);
