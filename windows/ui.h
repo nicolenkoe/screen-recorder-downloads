@@ -12,6 +12,7 @@ static COLORREF uiColorBg=RGB(17,27,35),uiColorSurface=RGB(30,46,57),uiColorMint
 static int uiThemeIndex=0;
 static HBRUSH uiThemeBg[3],uiThemeSurface[3];
 static void appThemeChanged(void);
+static void appScaleChanged(void);
 static void uiDarkTitleBar(HWND target){
  typedef HRESULT(WINAPI *Attr)(HWND,DWORD,LPCVOID,DWORD);static HMODULE library;static Attr set;
  if(!library){library=LoadLibraryW(L"dwmapi.dll");if(library)set=(Attr)(void*)GetProcAddress(library,"DwmSetWindowAttribute");}
@@ -130,7 +131,7 @@ static void uiCaptureDiagram(HDC dc,int mode){
 static void uiAnimateDiagram(void){if(uiIdle){RECT r={U(50)-uiScrollX,U(265)-uiScrollY,U(575)-uiScrollX,U(487)-uiScrollY};InvalidateRect(window,&r,FALSE);}}
 
 static void uiPaint(void){PAINTSTRUCT paint;HDC dc=BeginPaint(window,&paint);RECT r;GetClientRect(window,&r);FillRect(dc,&r,uiBgBrush);
- uiText(dc,L"Запись экрана 3.1.3",90,20,650,36,uiFont,UI_TEXT,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
+ uiText(dc,L"Запись экрана 3.1.4",90,20,650,36,uiFont,UI_TEXT,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
  int lx=U(28)-uiScrollX,ly=U(16)-uiScrollY;HPEN pen=CreatePen(PS_SOLID,U(4),UI_MINT);HGDIOBJ op=SelectObject(dc,pen),ob=SelectObject(dc,GetStockObject(NULL_BRUSH));RoundRect(dc,lx+U(21),ly+U(4),lx+U(57),ly+U(36),U(6),U(6));MoveToEx(dc,lx+U(41),ly+U(36),NULL);LineTo(dc,lx+U(41),ly+U(44));MoveToEx(dc,lx+U(29),ly+U(44),NULL);LineTo(dc,lx+U(53),ly+U(44));SelectObject(dc,op);DeleteObject(pen);pen=CreatePen(PS_SOLID,U(4),UI_TEXT);SelectObject(dc,pen);RoundRect(dc,lx+U(4),ly+U(19),lx+U(29),ly+U(55),U(7),U(7));HBRUSH red=CreateSolidBrush(RGB(255,38,62));SelectObject(dc,red);Ellipse(dc,lx+U(11),ly+U(30),lx+U(23),ly+U(42));SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(pen);DeleteObject(red);
  uiText(dc,L"Запишите то, что важно",30,85,950,46,uiTitleFont,UI_TEXT,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
  uiText(dc,L"Выберите режим захвата и источники звука.",30,137,950,34,uiFont,UI_MUTED,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
@@ -155,7 +156,8 @@ static int uiDrawItem(DRAWITEMSTRUCT *draw){HDC dc=draw->hDC;RECT r=draw->rcItem
  if(GetPropW(draw->hwndItem,L"RecorderCheck")){int on=SendMessageW(draw->hwndItem,BM_GETCHECK,0,0)==BST_CHECKED;RECT pill={r.right-U(61),r.top+(r.bottom-r.top-U(25))/2,r.right-U(9),r.top+(r.bottom-r.top+U(25))/2};b=CreateSolidBrush(on?UI_MINT:UI_LINE);ob=SelectObject(dc,b);op=SelectObject(dc,GetStockObject(NULL_PEN));RoundRect(dc,pill.left,pill.top,pill.right,pill.bottom,U(24),U(24));SelectObject(dc,ob);DeleteObject(b);b=CreateSolidBrush(on?UI_BG:UI_TEXT);ob=SelectObject(dc,b);int cx=on?pill.right-U(13):pill.left+U(13);Ellipse(dc,cx-U(9),pill.top+U(4),cx+U(9),pill.bottom-U(4));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(b);r.right-=U(65);r.left+=U(11);DrawTextW(dc,text,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE);}else DrawTextW(dc,text,-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
  if(draw->itemState&ODS_FOCUS){InflateRect(&r,-U(5),-U(5));DrawFocusRect(dc,&r);}return 1;
 }
-static void uiScaleMenu(void){HMENU m=CreatePopupMenu();int sizes[]={25,50,75,100,110,125,150,175,200};int count=(int)(sizeof(sizes)/sizeof(sizes[0]));for(int i=0;i<count;i++){wchar_t label[24];swprintf(label,24,L"%d%%",sizes[i]);AppendMenuW(m,MF_STRING|(uiScale==sizes[i]?MF_CHECKED:0),1000+i,label);}RECT r;GetWindowRect(uiFontButton,&r);int chosen=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTALIGN,r.right,r.bottom,0,window,NULL);DestroyMenu(m);if(chosen>=1000&&chosen<1000+count){uiScale=sizes[chosen-1000];uiScrollX=uiScrollY=0;uiFonts();uiLayout(1);uiSaveSettings();}}
+static void uiScaleMenuAt(HWND owner,HWND anchor){HMENU m=CreatePopupMenu();int sizes[]={25,50,75,100,110,125,150,175,200};int count=(int)(sizeof(sizes)/sizeof(sizes[0]));for(int i=0;i<count;i++){wchar_t label[24];swprintf(label,24,L"%d%%",sizes[i]);AppendMenuW(m,MF_STRING|(uiScale==sizes[i]?MF_CHECKED:0),1000+i,label);}RECT r;GetWindowRect(anchor,&r);int chosen=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTALIGN,r.right,r.bottom,0,owner,NULL);DestroyMenu(m);if(chosen>=1000&&chosen<1000+count){uiScale=sizes[chosen-1000];uiScrollX=uiScrollY=0;uiFonts();uiLayout(1);appScaleChanged();uiSaveSettings();}}
+static void uiScaleMenu(void){uiScaleMenuAt(window,uiFontButton);}
 static void uiScroll(int horizontal,int command,int pos){int bar=horizontal?SB_HORZ:SB_VERT;SCROLLINFO si={sizeof(si),SIF_ALL};GetScrollInfo(window,bar,&si);int next=si.nPos;switch(command){case SB_LINEUP:next-=U(35);break;case SB_LINEDOWN:next+=U(35);break;case SB_PAGEUP:next-=si.nPage;break;case SB_PAGEDOWN:next+=si.nPage;break;case SB_THUMBPOSITION:case SB_THUMBTRACK:next=si.nTrackPos;break;}si.fMask=SIF_POS;si.nPos=next;SetScrollInfo(window,bar,&si,TRUE);if(horizontal)uiScrollX=GetScrollPos(window,bar);else uiScrollY=GetScrollPos(window,bar);uiLayout(0);}
 static void uiIndicator(int recording);
 static void uiOverlayDestroy(void);

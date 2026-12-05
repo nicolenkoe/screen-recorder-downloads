@@ -49,6 +49,11 @@ try:
   msg(main,3);g=wait(lambda:u.FindWindowW('RecorderGallery',None));lst=wait(lambda:u.GetDlgItem(g,101));wait(lambda:send(lst,0x1004,0,0)>=3)
   for i in [0,1,2,1,0]:
    select(lst,i);time.sleep(.8);alive();msg(g,102);time.sleep(.5);alive();msg(g,102)
+  if cycle==0:
+   # Save/quality remain on-screen, export is playable and below the upload cap.
+   client=W.RECT();u.GetClientRect(g,C.byref(client));save=u.GetDlgItem(g,104);rect=W.RECT();u.GetWindowRect(save,C.byref(rect));point=W.POINT(rect.left,rect.bottom);u.ScreenToClient(g,C.byref(point));assert point.y<=client.bottom
+   before_export=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:bool(set(folder.glob('*.mp4'))-before_export),45);exported=next(iter(set(folder.glob('*.mp4'))-before_export));assert exported.stat().st_size<=32000000
+   S.run([str(ff),'-v','error','-i',str(exported),'-f','null','-'],check=True,timeout=20);print('PASS: sticky Save and playable <=32,000,000-byte export',exported.stat().st_size,flush=True)
   u.PostMessageW(g,0x10,0,0);wait(lambda:not u.FindWindowW('RecorderGallery',None));print('PASS: gallery open/select/play/pause/close cycle',cycle,flush=True)
  # Exercise a freshly recorded file, including automatic gallery opening.
  for source in [4,5]:send(u.GetDlgItem(main,source),0x00f1,0,0)

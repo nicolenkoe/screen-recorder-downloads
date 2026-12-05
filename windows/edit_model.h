@@ -42,7 +42,7 @@ static int edit_plan(const EditRange *input,int count,double duration,int remove
  return k;
 }
 /* An ASCII filter script avoids command-line length limits and unsafe filename interpolation. */
-static int edit_write_graph(FILE *f,const EditRange *ranges,int count,int audio){
+static int edit_write_graph_scaled(FILE *f,const EditRange *ranges,int count,int audio,int height){
  if(!f||count<1||count>EDIT_MAX_RANGES+1)return 0;
  fprintf(f,"[0:v:0]setpts=PTS-STARTPTS,split=%d",count);for(int i=0;i<count;i++)fprintf(f,"[v%d]",i);fprintf(f,";\n");
  if(audio){fprintf(f,"[0:a:0]asetpts=PTS-STARTPTS,asplit=%d",count);for(int i=0;i<count;i++)fprintf(f,"[a%d]",i);fprintf(f,";\n");}
@@ -51,7 +51,8 @@ static int edit_write_graph(FILE *f,const EditRange *ranges,int count,int audio)
   if(audio)fprintf(f,"[a%d]atrim=start=%.6f:end=%.6f,asetpts=PTS-STARTPTS[pa%d];\n",i,ranges[i].start,ranges[i].end,i);
  }
  for(int i=0;i<count;i++){fprintf(f,"[pv%d]",i);if(audio)fprintf(f,"[pa%d]",i);}
- fprintf(f,"concat=n=%d:v=1:a=%d[vout]",count,audio?1:0);if(audio)fprintf(f,"[aout]");fprintf(f,"\n");
+ fprintf(f,"concat=n=%d:v=1:a=%d[vout]",count,audio?1:0);if(audio)fprintf(f,"[aout]");if(height)fprintf(f,";\n[vout]scale=w=trunc(iw*min(1\\,%d/ih)/2)*2:h=trunc(ih*min(1\\,%d/ih)/2)*2[vscaled]",height,height);fprintf(f,"\n");
  return !ferror(f);
 }
+static int edit_write_graph(FILE *f,const EditRange *ranges,int count,int audio){return edit_write_graph_scaled(f,ranges,count,audio,0);}
 #endif

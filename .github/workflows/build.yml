@@ -54,8 +54,8 @@ jobs:
       - run: bash scripts/build-windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-3.1.3
-          path: build/windows/ScreenRecorder-Windows-3.1.3.exe
+          name: windows-3.1.4
+          path: build/windows/ScreenRecorder-Windows-3.1.4.exe
   windows-ui:
     needs: windows
     runs-on: windows-latest
@@ -69,7 +69,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: windows-3.1.3
+          name: windows-3.1.4
           path: binary
       - name: Verify native gallery open, playback, selection and close
         run: python tests/windows-gallery-smoke.py (Get-ChildItem binary/*.exe).FullName
@@ -77,6 +77,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view windows-3.1.3 *> $null
+          gh release view windows-3.1.4 *> $null
           if ($LASTEXITCODE -eq 0) { Write-Output 'Keeping existing release immutable'; exit 0 }
-          gh release create windows-3.1.3 binary/ScreenRecorder-Windows-3.1.3.exe --prerelease --title "Windows 3.1.3 (тестовая)" --notes "Safe preview decodes video in an isolated FFmpeg process, bypassing in-process Media Foundation codecs. Safe preview is silent; Open externally provides playback with sound. Adds an automatic per-user desktop shortcut to a persistent local copy, updated when a newer downloaded build is first launched; this does not automatically download releases. Older builds cannot downgrade the shortcut target. Includes a small crash-code log without video content. Native Windows recording/gallery/shortcut tests gate publication."
+          gh release create windows-3.1.4 binary/ScreenRecorder-Windows-3.1.4.exe --prerelease --title "Windows 3.1.4 (тестовая)" --notes "Editor now follows the shared UI scale and provides its own Scale menu. Save and export quality stay pinned at the bottom, with scrolling for remaining controls. Adds a default up-to-32-MB export mode, bitrate/size estimate based on selected duration, 720p scaling, actual output-size verification and automatic stronger-compression retry. Other export quality presets are available. Size estimates are approximate; target mode never saves an output above 32,000,000 bytes."
