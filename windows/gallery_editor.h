@@ -106,7 +106,7 @@ static void galTint(HDC dc,const RECT *r,COLORREF color,BYTE alpha){
  HDC src=CreateCompatibleDC(dc);HBITMAP b=CreateCompatibleBitmap(dc,1,1);HGDIOBJ old=SelectObject(src,b);SetPixel(src,0,0,color);BLENDFUNCTION blend={AC_SRC_OVER,0,alpha,0};AlphaBlend(dc,r->left,r->top,r->right-r->left,r->bottom-r->top,src,0,0,1,1,blend);SelectObject(src,old);DeleteObject(b);DeleteDC(src);
 }
 static void galDrawTicks(HDC dc,RECT r,int ends){
- SetBkMode(dc,TRANSPARENT);SetTextColor(dc,UI_MUTED);SelectObject(dc,uiSmallFont);int pad=G(12),width=max(1,r.right-pad*2);
+ SetBkMode(dc,TRANSPARENT);SetTextColor(dc,UI_MUTED);SelectObject(dc,uiDetailFont);int pad=G(12),width=max(1,r.right-pad*2);
  double step=edit_tick_step(galDuration,max(1,width/G(85)));
  HPEN pen=CreatePen(PS_SOLID,1,UI_LINE);HGDIOBJ old=SelectObject(dc,pen);
  if(galDuration>0)for(double t=0;t<galDuration;t+=step){int x=pad+(int)(width*t/galDuration);if(t>0&&r.right-pad-x<G(72))continue;MoveToEx(dc,x,0,NULL);LineTo(dc,x,G(5));wchar_t s[64];edit_time(s,64,t,0);RECT text={x-G(40),G(5),x+G(45),r.bottom};if(t==0){text.left=pad;text.right=pad+G(85);}DrawTextW(dc,s,-1,&text,(t==0?DT_LEFT:DT_CENTER)|DT_SINGLELINE);}
@@ -156,7 +156,7 @@ static LRESULT CALLBACK galFilmProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
   for(int i=0;i<galRangeCount;i++){RECT area={galFilmX(galRanges[i].start,r.right),top,galFilmX(galRanges[i].end,r.right),top+height};COLORREF color=galRemoveMode?RGB(255,65,85):UI_MINT;galTint(dc,&area,color,galRemoveMode?95:32);HPEN p=CreatePen(PS_SOLID,i==galActiveRange?G(3):1,color);HGDIOBJ op=SelectObject(dc,p),ob=SelectObject(dc,GetStockObject(NULL_BRUSH));Rectangle(dc,area.left,area.top,area.right,area.bottom);SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(p);}
   for(int h=0;h<2;h++){int x=galFilmX(h?galRanges[galActiveRange].end:galRanges[galActiveRange].start,r.right);RECT handle={x-G(7),top-G(2),x+G(7),top+height+G(2)};HBRUSH brush=CreateSolidBrush(galRemoveMode?RGB(255,85,101):UI_MINT);FillRect(dc,&handle,brush);DeleteObject(brush);HPEN p=CreatePen(PS_SOLID,G(2),UI_BG);HGDIOBJ old=SelectObject(dc,p);for(int j=-1;j<=1;j+=2){MoveToEx(dc,x+j*G(2),top+G(26),NULL);LineTo(dc,x+j*G(2),top+G(48));}SelectObject(dc,old);DeleteObject(p);}
   int x=galFilmX(galPosition,r.right);HPEN p=CreatePen(PS_SOLID,G(2),UI_TEXT);HGDIOBJ old=SelectObject(dc,p);MoveToEx(dc,x,top-G(5),NULL);LineTo(dc,x,top+height+G(4));SelectObject(dc,old);DeleteObject(p);
-  SetTextColor(dc,UI_MUTED);SetBkMode(dc,TRANSPARENT);SelectObject(dc,uiSmallFont);RECT note={G(15),top+height+G(8),r.right-G(15),r.bottom};DrawTextW(dc,L"Потяните края · щелчок по кадру — перемотка · стрелки — точная подстройка",-1,&note,DT_CENTER|DT_SINGLELINE);EndPaint(w,&paint);return 0;
+  SetTextColor(dc,UI_MUTED);SetBkMode(dc,TRANSPARENT);SelectObject(dc,uiDetailFont);RECT note={G(15),top+height+G(8),r.right-G(15),r.bottom};DrawTextW(dc,L"Потяните края · щелчок по кадру — перемотка · стрелки — точная подстройка",-1,&note,DT_CENTER|DT_SINGLELINE);EndPaint(w,&paint);return 0;
  }
  return DefWindowProcW(w,msg,wp,lp);
 }

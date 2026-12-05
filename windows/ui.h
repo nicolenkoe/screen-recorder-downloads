@@ -21,7 +21,7 @@ static void uiDarkTitleBar(HWND target){
 }
 static COLORREF uiBlend(COLORREF a,COLORREF b,int amount){return RGB((GetRValue(a)*(255-amount)+GetRValue(b)*amount)/255,(GetGValue(a)*(255-amount)+GetGValue(b)*amount)/255,(GetBValue(a)*(255-amount)+GetBValue(b)*amount)/255);}
 static COLORREF uiThemeTint(COLORREF original,int amount){return uiThemeIndex?uiBlend(UI_SURFACE,UI_MINT,amount):original;}
-static HFONT uiFont,uiTitleFont,uiSmallFont,uiTimerFont;
+static HFONT uiFont,uiTitleFont,uiSmallFont,uiTimerFont,uiDetailFont;
 static HBRUSH uiBgBrush,uiSurfaceBrush;
 static int uiScale=100,uiDpi=96,uiScrollX=0,uiScrollY=0,uiReady=0,uiLayoutBusy=0,uiIdle=1,uiGain=100,uiSystemGain=100;
 static HWND uiFontButton,uiThemeButton,uiGainSlider,uiGainLabel,uiSystemGainSlider,uiSystemGainLabel,uiMode[5],uiSubtitle;
@@ -68,14 +68,15 @@ static HWND uiAdd(const wchar_t *text,int x,int y,int width,int height,int id,co
  if(button)SetWindowSubclass(w,uiButtonProc,1,0);
  if(uiCount<64)uiItems[uiCount++]=(UiControl){w,x,y,width,height,id==7||id==11};return w;
 }
-static void uiFonts(void){HFONT old[]={uiFont,uiTitleFont,uiSmallFont,uiTimerFont};
+static void uiFonts(void){HFONT old[]={uiFont,uiTitleFont,uiSmallFont,uiTimerFont,uiDetailFont};
  uiFont=CreateFontW(-U(20),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  uiTitleFont=CreateFontW(-U(32),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
  uiSmallFont=CreateFontW(-D(14),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
+ uiDetailFont=CreateFontW(-U(14),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
  uiTimerFont=CreateFontW(-U(28),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
  for(int i=0;i<uiCount;i++){SendMessageW(uiItems[i].w,WM_SETFONT,(WPARAM)(uiItems[i].small?uiSmallFont:uiFont),TRUE);wchar_t cls[32];GetClassNameW(uiItems[i].w,cls,32);if(!wcscmp(cls,L"COMBOBOX")){SendMessageW(uiItems[i].w,CB_SETITEMHEIGHT,(WPARAM)-1,U(34));SendMessageW(uiItems[i].w,CB_SETITEMHEIGHT,0,U(34));}}
  SendMessageW(timerLabel,WM_SETFONT,(WPARAM)uiTimerFont,TRUE);
- for(int i=0;i<4;i++)if(old[i])DeleteObject(old[i]);
+ for(int i=0;i<5;i++)if(old[i])DeleteObject(old[i]);
 }
 static void uiLayout(int resize){if(!uiReady||uiLayoutBusy)return;uiLayoutBusy=1;
  if(resize){MONITORINFO monitor={sizeof(monitor)};GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&monitor);RECT bounds={0,0,max(D(360),U(1020)),U(796)};AdjustWindowRectEx(&bounds,(DWORD)GetWindowLongPtrW(window,GWL_STYLE),FALSE,0);int w=min(bounds.right-bounds.left,monitor.rcWork.right-monitor.rcWork.left-D(24)),h=min(bounds.bottom-bounds.top,monitor.rcWork.bottom-monitor.rcWork.top-D(24));RECT old;GetWindowRect(window,&old);int x=max(monitor.rcWork.left,min(old.left,monitor.rcWork.right-w)),y=max(monitor.rcWork.top,min(old.top,monitor.rcWork.bottom-h));SetWindowPos(window,NULL,x,y,w,h,SWP_NOZORDER|SWP_NOACTIVATE);RECT available;GetClientRect(window,&available);int addW=max(0,U(1020)-available.right),addH=max(0,U(796)-available.bottom);if(addW||addH){w=min(w+addW,monitor.rcWork.right-monitor.rcWork.left-D(24));h=min(h+addH,monitor.rcWork.bottom-monitor.rcWork.top-D(24));SetWindowPos(window,NULL,x,y,w,h,SWP_NOZORDER|SWP_NOACTIVATE);}}
@@ -163,5 +164,5 @@ static void uiScaleMenu(void){uiScaleMenuAt(window,uiFontButton);}
 static void uiScroll(int horizontal,int command,int pos){int bar=horizontal?SB_HORZ:SB_VERT;SCROLLINFO si={sizeof(si),SIF_ALL};GetScrollInfo(window,bar,&si);int next=si.nPos;switch(command){case SB_LINEUP:next-=U(35);break;case SB_LINEDOWN:next+=U(35);break;case SB_PAGEUP:next-=si.nPage;break;case SB_PAGEDOWN:next+=si.nPage;break;case SB_THUMBPOSITION:case SB_THUMBTRACK:next=si.nTrackPos;break;}si.fMask=SIF_POS;si.nPos=next;SetScrollInfo(window,bar,&si,TRUE);if(horizontal)uiScrollX=GetScrollPos(window,bar);else uiScrollY=GetScrollPos(window,bar);uiLayout(0);}
 static void uiIndicator(int recording);
 static void uiOverlayDestroy(void);
-static void uiDestroy(void){uiOverlayDestroy();HFONT fonts[]={uiFont,uiTitleFont,uiSmallFont,uiTimerFont};for(int i=0;i<4;i++)if(fonts[i])DeleteObject(fonts[i]);for(int i=0;i<3;i++){if(uiThemeBg[i])DeleteObject(uiThemeBg[i]);if(uiThemeSurface[i])DeleteObject(uiThemeSurface[i]);}}
+static void uiDestroy(void){uiOverlayDestroy();HFONT fonts[]={uiFont,uiTitleFont,uiSmallFont,uiTimerFont,uiDetailFont};for(int i=0;i<5;i++)if(fonts[i])DeleteObject(fonts[i]);for(int i=0;i<3;i++){if(uiThemeBg[i])DeleteObject(uiThemeBg[i]);if(uiThemeSurface[i])DeleteObject(uiThemeSurface[i]);}}
 #endif

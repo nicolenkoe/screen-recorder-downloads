@@ -70,6 +70,10 @@ try:
     ordered=[143,140,141,144,101]
     for first,second in zip(ordered,ordered[1:]):assert box(first).bottom<=box(second).top,(percent,first,second)
     rc=box(104);client=W.RECT();u.GetClientRect(g,C.byref(client));point=W.POINT(rc.right,rc.bottom);u.ScreenToClient(g,C.byref(point));assert point.y<=client.bottom
+    for first,second in [(20,21),(21,22),(22,23),(23,24),(11,7),(1,2)]:
+     aa=W.RECT();bb=W.RECT();u.GetWindowRect(u.GetDlgItem(main,first),C.byref(aa));u.GetWindowRect(u.GetDlgItem(main,second),C.byref(bb));assert aa.right<=bb.left,(percent,first,second)
+    for first,second in [(4,8),(5,10)]:
+     aa=W.RECT();bb=W.RECT();u.GetWindowRect(u.GetDlgItem(main,first),C.byref(aa));u.GetWindowRect(u.GetDlgItem(main,second),C.byref(bb));assert aa.bottom<=bb.top,(percent,first,second)
     print('PASS: shared scale and non-overlapping editor groups',percent,flush=True)
    print('PASS: shared editor scale 75 percent and restore 100 percent',flush=True)
    # Save/quality remain on-screen, export is playable and below the upload cap.
