@@ -69,7 +69,7 @@ static int galReadThumb(GalImageJob *job,const wchar_t *path,double at,BYTE *pix
  HANDLE nul=CreateFileW(L"NUL",GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,NULL);
  wchar_t cmd[12000];swprintf(cmd,12000,L"\"%ls\" -hide_banner -loglevel error -nostdin -threads 2 -ss %.6f -i \"%ls\" -frames:v 1 -an -vf \"scale=128:72:force_original_aspect_ratio=decrease,pad=128:72:(ow-iw)/2:(oh-ih)/2\" -pix_fmt bgr0 -f rawvideo pipe:1",ffmpeg,at,path);
  STARTUPINFOW si={0};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdInput=si.hStdError=nul;si.hStdOutput=write;PROCESS_INFORMATION p={0};
- int ok=CreateProcessW(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,appDir,&si,&p);CloseHandle(write);CloseHandle(nul);if(!ok){CloseHandle(read);return 0;}appOwnProcess(p.hProcess);CloseHandle(p.hThread);
+ int ok=appCreateProcess(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,appDir,&si,&p);CloseHandle(write);CloseHandle(nul);if(!ok){CloseHandle(read);return 0;}appOwnProcess(p.hProcess);CloseHandle(p.hThread);
  EnterCriticalSection(&job->lock);job->child=p.hProcess;job->since=GetTickCount64();if(WaitForSingleObject(job->stop,0)==WAIT_OBJECT_0)TerminateProcess(job->child,2);LeaveCriticalSection(&job->lock);
  DWORD total=0,n=0,bytes=GAL_THUMB_W*GAL_THUMB_H*4;
  while(total<bytes&&ReadFile(read,pixels+total,bytes-total,&n,NULL)&&n)total+=n;
@@ -253,6 +253,7 @@ static void galRefresh(const wchar_t *selected){
 }
 static void galLoad(const wchar_t *path){
  if(galJob)return;galImageStop(&galFilmJob);galUnload();wcsncpy(galInput,path,4095);galDuration=galProbe();galPosition=0;galRangeCount=1;galActiveRange=0;galRanges[0]=(EditRange){0,galDuration};galSyncRangeFields();galSetMode(0);galUpdateClock(0);
+ if(galDuration<=0){EnableWindow(galSave,FALSE);SetWindowTextW(galStatus,L"Не удалось прочитать видео: файл пуст, повреждён или ещё сохраняется. Выберите другой файл.");InvalidateRect(galVideo,NULL,TRUE);return;}
  typedef HRESULT (WINAPI *Factory)(LPCWSTR,BOOL,MFP_CREATION_OPTIONS,IMFPMediaPlayerCallback*,HWND,IMFPMediaPlayer**);static HMODULE library;static Factory factory;if(!library){library=LoadLibraryW(L"mfplay.dll");if(library)factory=(Factory)(void*)GetProcAddress(library,"MFPCreateMediaPlayer");}
  HRESULT hr=factory?factory(NULL,FALSE,0,&galCallback,galVideo,&galPlayer):E_NOTIMPL;if(SUCCEEDED(hr))hr=IMFPMediaPlayer_CreateMediaItemFromURL(galPlayer,galInput,FALSE,0,NULL);
  if(FAILED(hr)){galUnload();galPreviewStart(0,0);SetWindowTextW(galStatus,L"Предпросмотр без звука. Полный звук — «Открыть снаружи».");}
@@ -275,7 +276,7 @@ static void galExportPlan(const EditRange *keep,int count,int single){
  wchar_t cmd[24000];swprintf(cmd,24000,L"\"%ls\" -hide_banner -nostdin -n -progress \"%ls\" -i \"%ls\" -filter_complex_script \"%ls\" -map \"[vout]\" %ls -c:v libx264 -preset ultrafast -crf 23 -threads 2 -pix_fmt yuv420p %ls -movflags +faststart \"%ls\"",ffmpeg,galProgressPath,galInput,galFilterPath,galHasAudio?L"-map \"[aout]\"":L"",galHasAudio?L"-c:a aac -b:a 160k":L"-an",galTemp);
  SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};HANDLE log=CreateFileW(galLog,GENERIC_WRITE,FILE_SHARE_READ,&sa,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL),nul=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,NULL);
  if(log==INVALID_HANDLE_VALUE||nul==INVALID_HANDLE_VALUE){if(log!=INVALID_HANDLE_VALUE)CloseHandle(log);if(nul!=INVALID_HANDLE_VALUE)CloseHandle(nul);return;}
- STARTUPINFOW si={0};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdInput=nul;si.hStdOutput=si.hStdError=log;PROCESS_INFORMATION process={0};int ok=CreateProcessW(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,appDir,&si,&process);CloseHandle(log);CloseHandle(nul);
+ STARTUPINFOW si={0};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdInput=nul;si.hStdOutput=si.hStdError=log;PROCESS_INFORMATION process={0};int ok=appCreateProcess(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,appDir,&si,&process);CloseHandle(log);CloseHandle(nul);
  if(!ok){MessageBoxW(gal,L"Не удалось запустить сохранение.",L"Обрезка",MB_OK|MB_ICONERROR);return;}galJob=process.hProcess;appOwnProcess(galJob);CloseHandle(process.hThread);galEditEnabled(0);EnableWindow(galSave,TRUE);SetWindowTextW(galSave,L"Отменить сохранение");SetWindowTextW(galStatus,L"Сохраняем копию… Исходный файл не изменяется.");
 }
 static int galReadRangeEdits(void){
@@ -326,7 +327,7 @@ static void galFindPauses(void){
  wchar_t cmd[16000];swprintf(cmd,16000,L"\"%ls\" -hide_banner -nostdin -copyts -start_at_zero -i \"%ls\" -map 0:v:0 %ls -vf \"freezedetect=n=-60dB:d=%.6f\" %ls -f null -",ffmpeg,galInput,galProtectAudio&&galHasAudio?L"-map 0:a:0":L"-an",limit,galProtectAudio&&galHasAudio?L"-af silencedetect=noise=-50dB:d=0.1":L"");
  SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};HANDLE log=CreateFileW(galLog,GENERIC_WRITE,FILE_SHARE_READ,&sa,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL),nul=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,NULL);
  if(log==INVALID_HANDLE_VALUE||nul==INVALID_HANDLE_VALUE){if(log!=INVALID_HANDLE_VALUE)CloseHandle(log);if(nul!=INVALID_HANDLE_VALUE)CloseHandle(nul);SetWindowTextW(galStatus,L"Не удалось создать журнал анализа.");return;}
- STARTUPINFOW si={0};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdInput=nul;si.hStdOutput=si.hStdError=log;PROCESS_INFORMATION pi={0};int ok=CreateProcessW(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,appDir,&si,&pi);CloseHandle(log);CloseHandle(nul);
+ STARTUPINFOW si={0};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdInput=nul;si.hStdOutput=si.hStdError=log;PROCESS_INFORMATION pi={0};int ok=appCreateProcess(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,appDir,&si,&pi);CloseHandle(log);CloseHandle(nul);
  if(!ok){SetWindowTextW(galStatus,L"Не удалось запустить анализ пауз.");return;}
  galJob=pi.hProcess;appOwnProcess(galJob);CloseHandle(pi.hThread);galAnalyzing=1;galEditEnabled(0);SetWindowTextW(galSave,L"Отменить анализ");SetWindowTextW(galStatus,L"Ищем неподвижные участки… Исходник не изменяется.");
 }

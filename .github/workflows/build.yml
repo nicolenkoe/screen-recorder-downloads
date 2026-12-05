@@ -54,14 +54,29 @@ jobs:
       - run: bash scripts/build-windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-3.1.1
-          path: build/windows/ScreenRecorder-Windows-3.1.1.exe
-      - name: Publish Windows download
+          name: windows-3.1.2
+          path: build/windows/ScreenRecorder-Windows-3.1.2.exe
+  windows-ui:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-3.1.2
+          path: binary
+      - name: Verify native gallery open, playback, selection and close
+        run: python tests/windows-gallery-smoke.py (Get-ChildItem binary/*.exe).FullName
+      - name: Publish checked Windows build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view windows-3.1.1 >/dev/null 2>&1; then
-            echo 'Windows 3.1.1 already published; keeping its asset immutable.'
-          else
-            gh release create windows-3.1.1 build/windows/ScreenRecorder-Windows-3.1.1.exe --prerelease --title "Windows 3.1.1 (тестовая)" --notes "Adds 75%, 50%, and 25% interface scales. Scale selection persists across restarts. A minimum window width keeps the Scale menu reachable at small sizes. Default scale remains 100%. Automated checks and compilation passed; physical Windows UI interaction remains unverified."
-          fi
+          gh release view windows-3.1.2 *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Output 'Keeping existing release immutable'; exit 0 }
+          gh release create windows-3.1.2 binary/ScreenRecorder-Windows-3.1.2.exe --prerelease --title "Windows 3.1.2 (тестовая)" --notes "Fixes concurrent preview/thumbnail pipe handle inheritance and preview shutdown resource lifetime. Native Windows regression check covers short recordings, repeated video selection, playback, gallery close/reopen and clean application exit before publication. Includes 25/50/75 percent scales. Real-device capture remains unverified."

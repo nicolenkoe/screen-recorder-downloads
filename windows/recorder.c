@@ -12,6 +12,21 @@
 #include "region.h"
 #include "audio.h"
 
+/* Concurrent FFmpeg helpers must inherit only their own stdio handles.
+   Broad inheritance leaks pipe writers between preview/thumbnail processes and
+   prevents EOF during gallery close or video selection. */
+static BOOL appCreateProcess(LPCWSTR exe,LPWSTR cmd,LPSECURITY_ATTRIBUTES pa,LPSECURITY_ATTRIBUTES ta,BOOL inherit,DWORD flags,LPVOID env,LPCWSTR cwd,LPSTARTUPINFOW startup,LPPROCESS_INFORMATION process){
+ if(!inherit||!(startup->dwFlags&STARTF_USESTDHANDLES))return CreateProcessW(exe,cmd,pa,ta,FALSE,flags,env,cwd,startup,process);
+ HANDLE handles[3];SIZE_T count=0;HANDLE values[3]={startup->hStdInput,startup->hStdOutput,startup->hStdError};
+ for(int i=0;i<3;i++){if(!values[i]||values[i]==INVALID_HANDLE_VALUE){SetLastError(ERROR_INVALID_HANDLE);return FALSE;}int seen=0;for(SIZE_T j=0;j<count;j++)if(handles[j]==values[i])seen=1;if(!seen)handles[count++]=values[i];}
+ SIZE_T bytes=0;InitializeProcThreadAttributeList(NULL,1,0,&bytes);LPPROC_THREAD_ATTRIBUTE_LIST attrs=HeapAlloc(GetProcessHeap(),0,bytes);if(!attrs){SetLastError(ERROR_NOT_ENOUGH_MEMORY);return FALSE;}
+ BOOL initialized=InitializeProcThreadAttributeList(attrs,1,0,&bytes),ok=FALSE;
+ if(initialized&&UpdateProcThreadAttribute(attrs,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,handles,count*sizeof(HANDLE),NULL,NULL)){
+  STARTUPINFOEXW extended={0};extended.StartupInfo=*startup;extended.StartupInfo.cb=sizeof(extended);extended.lpAttributeList=attrs;
+  ok=CreateProcessW(exe,cmd,pa,ta,TRUE,flags|EXTENDED_STARTUPINFO_PRESENT,env,cwd,&extended.StartupInfo,process);
+ }
+ DWORD error=GetLastError();if(initialized)DeleteProcThreadAttributeList(attrs);HeapFree(GetProcessHeap(),0,attrs);SetLastError(error);return ok;
+}
 static HWND window,statusLabel,timerLabel,startButton,stopButton,sourceBox,fpsBox,micBox,systemBox;
 static HANDLE child=NULL,inputPipe=NULL,appJob=NULL;
 static void appOwnProcess(HANDLE process){if(appJob)AssignProcessToJobObject(appJob,process);}
@@ -125,7 +140,7 @@ static int launch(wchar_t *cmd,int recording) {
     STARTUPINFOW si={0}; si.cb=sizeof(si); si.dwFlags=STARTF_USESTDHANDLES;
     si.hStdInput=readPipe; si.hStdOutput=log; si.hStdError=log;
     PROCESS_INFORMATION pi={0};
-    BOOL ok=CreateProcessW(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW|CREATE_SUSPENDED,NULL,appDir,&si,&pi);
+    BOOL ok=appCreateProcess(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW|CREATE_SUSPENDED,NULL,appDir,&si,&pi);
     if(ok){if(!appJob||!AssignProcessToJobObject(appJob,pi.hProcess)){lastWinError=GetLastError();TerminateProcess(pi.hProcess,1);CloseHandle(pi.hProcess);CloseHandle(pi.hThread);ok=FALSE;}else ResumeThread(pi.hThread);}
     if(!ok)lastWinError=GetLastError();
     CloseHandle(readPipe); CloseHandle(log);
@@ -324,7 +339,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR line,int show) {
     INITCOMMONCONTROLSEX common={sizeof(common),ICC_BAR_CLASSES};InitCommonControlsEx(&common);uiReadSettings();uiApplyTheme(uiThemeIndex);
     WNDCLASSW wc={0}; wc.lpfnWndProc=proc; wc.hInstance=instance; wc.lpszClassName=L"ScreenRecorderNative";
     wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(201));wc.hbrBackground=uiBgBrush; wc.hCursor=LoadCursorW(NULL,IDC_ARROW); RegisterClassW(&wc);
-    window=CreateWindowExW(0,wc.lpszClassName,L"Запись экрана 3.1.1 — запись и редактор",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_HSCROLL|WS_VSCROLL,CW_USEDEFAULT,CW_USEDEFAULT,1040,800,NULL,NULL,instance,NULL);
+    window=CreateWindowExW(0,wc.lpszClassName,L"Запись экрана 3.1.2 — запись и редактор",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_HSCROLL|WS_VSCROLL,CW_USEDEFAULT,CW_USEDEFAULT,1040,800,NULL,NULL,instance,NULL);
     typedef UINT(WINAPI *DpiWindow)(HWND);DpiWindow currentDpi=(DpiWindow)(void*)GetProcAddress(GetModuleHandleW(L"user32.dll"),"GetDpiForWindow");if(currentDpi){UINT dpiValue=currentDpi(window);if(dpiValue)uiDpi=(int)dpiValue;}
     uiDarkTitleBar(window);uiThemeButton=uiAdd(L"Внешний вид",730,14,145,32,11,L"BUTTON",WS_TABSTOP);
     uiFontButton=uiAdd(L"Масштаб",890,14,100,32,7,L"BUTTON",WS_TABSTOP);
