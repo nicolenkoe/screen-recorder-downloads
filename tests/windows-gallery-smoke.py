@@ -60,8 +60,18 @@ try:
       with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\ScreenRecorder') as key:return winreg.QueryValueEx(key,'FontPercent')[0]==percent
      except FileNotFoundError:return False
     wait(selected);time.sleep(.3)
-   choose_scale(2,75);smaller=W.RECT();u.GetWindowRect(g,C.byref(smaller));assert smaller.right-smaller.left<original.right-original.left
-   choose_scale(3,100);print('PASS: shared editor scale 75 percent and restore 100 percent',flush=True)
+   choose_scale(3,75);smaller=W.RECT();u.GetWindowRect(g,C.byref(smaller));assert smaller.right-smaller.left<original.right-original.left
+   for index,percent in enumerate([25,50,60,75,90,100]):
+    choose_scale(index,percent)
+    def box(control):
+     rc=W.RECT();u.GetWindowRect(u.GetDlgItem(g,control),C.byref(rc));return rc
+    ordered=[149,152,150,104,0]
+    for first,second in zip(ordered,ordered[1:]):assert box(first).bottom<=box(second).top,(percent,first,second)
+    ordered=[143,140,141,144,101]
+    for first,second in zip(ordered,ordered[1:]):assert box(first).bottom<=box(second).top,(percent,first,second)
+    rc=box(104);client=W.RECT();u.GetClientRect(g,C.byref(client));point=W.POINT(rc.right,rc.bottom);u.ScreenToClient(g,C.byref(point));assert point.y<=client.bottom
+    print('PASS: shared scale and non-overlapping editor groups',percent,flush=True)
+   print('PASS: shared editor scale 75 percent and restore 100 percent',flush=True)
    # Save/quality remain on-screen, export is playable and below the upload cap.
    client=W.RECT();u.GetClientRect(g,C.byref(client));save=u.GetDlgItem(g,104);rect=W.RECT();u.GetWindowRect(save,C.byref(rect));point=W.POINT(rect.left,rect.bottom);u.ScreenToClient(g,C.byref(point));assert point.y<=client.bottom
    before_export=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:'Копия сохранена' in text(u.GetDlgItem(g,0)),45);exported=next(iter(set(folder.glob('*.mp4'))-before_export));assert exported.stat().st_size<=32000000

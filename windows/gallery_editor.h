@@ -320,20 +320,31 @@ static void galBodyMove(HWND w,int x,int y,int width,int height,BOOL repaint){
  y-=galScrollY;MoveWindow(w,x,y,max(1,width),max(1,height),repaint);int top=max(0,-y),bottom=min(height,galFooterTop-y);HRGN clip=CreateRectRgn(0,top,max(1,width),max(top,bottom));SetWindowRgn(w,clip,TRUE);
 }
 static void galLayout(void){
- RECT r;GetClientRect(gal,&r);int pad=G(16),left=G(340),x=left+pad,width=max(G(380),r.right-x-pad),videoHeight=max(G(140),r.bottom-G(690));galFooterTop=max(G(150),r.bottom-G(200));
- MoveWindow(galImportButton,pad,pad,left-pad*2,G(36),TRUE);MoveWindow(galViewBox,pad,G(60),left-pad*2,G(180),TRUE);MoveWindow(galSelectButton,pad,G(103),G(145),G(34),TRUE);MoveWindow(galDeleteButton,pad+G(154),G(103),left-pad*2-G(154),G(34),TRUE);MoveWindow(galActionsButton,pad,G(143),left-pad*2,G(34),TRUE);MoveWindow(galList,pad,G(186),left-pad*2,max(G(100),r.bottom-G(202)),TRUE);
- galBodyMove(galVideo,x,pad,width,videoHeight,TRUE);int y=pad+videoHeight+G(8);
- galBodyMove(galSeek,x,y,width,G(26),TRUE);y+=G(26);galBodyMove(galRuler,x,y,width,G(22),TRUE);y+=G(22);galBodyMove(galClock,x,y,width,G(30),TRUE);y+=G(36);
- galBodyMove(galPlay,x,y,G(270),G(38),TRUE);galBodyMove(galBack,x+G(280),y,width-G(280),G(38),TRUE);y+=G(46);
- galBodyMove(galKeep,x,y,(width-G(8))/2,G(36),TRUE);galBodyMove(galRemove,x+(width+G(8))/2,y,(width-G(8))/2,G(36),TRUE);y+=G(42);
- galBodyMove(galFilm,x,y,width,G(108),TRUE);y+=G(114);
- galBodyMove(galFromLabel,x,y,G(85),G(30),TRUE);galBodyMove(galFromEdit,x+G(87),y,G(125),G(30),TRUE);galBodyMove(galToLabel,x+G(232),y,G(80),G(30),TRUE);galBodyMove(galToEdit,x+G(314),y,G(125),G(30),TRUE);y+=G(38);
- galBodyMove(galRangesList,x,y,width-G(230),G(54),TRUE);galBodyMove(galAddRange,x+width-G(220),y,G(220),G(25),TRUE);galBodyMove(galDropRange,x+width-G(220),y+G(29),G(220),G(25),TRUE);y+=G(62);
- galBodyMove(galPauseButton,x,y,G(215),G(34),TRUE);galBodyMove(GetDlgItem(gal,147),x+G(225),y,G(200),G(34),TRUE);galBodyMove(galPauseSeconds,x+G(430),y,G(90),G(34),TRUE);y+=G(40);galBodyMove(galPauseMode,x,y,width,G(160),TRUE);y+=G(36);
+ RECT r;GetClientRect(gal,&r);int pad=max(G(16),D(4)),gap=max(G(6),D(4)),left=G(340),x=left+pad,width=max(G(380),r.right-x-pad);
+ int row=max(G(32),D(24)),estimate=max(G(28),D(20)),save=max(G(42),D(30)),status=max(G(44),D(30));
+ int footer=row*2+estimate+save+status+gap*5;galFooterTop=max(G(80),r.bottom-footer);
+ int videoHeight=max(G(140),galFooterTop-G(490));
+ int listWidth=left-pad*2,ly=pad,lh=max(G(36),D(24));MoveWindow(galImportButton,pad,ly,listWidth,lh,TRUE);ly+=lh+gap;
+ MoveWindow(galViewBox,pad,ly,listWidth,G(180),TRUE);ly+=lh+gap;
+ MoveWindow(galSelectButton,pad,ly,(listWidth-gap)/2,lh,TRUE);MoveWindow(galDeleteButton,pad+(listWidth+gap)/2,ly,(listWidth-gap)/2,lh,TRUE);ly+=lh+gap;
+ MoveWindow(galActionsButton,pad,ly,listWidth,lh,TRUE);ly+=lh+gap;MoveWindow(galList,pad,ly,listWidth,max(D(24),r.bottom-ly-pad),TRUE);
+ galBodyMove(galVideo,x,pad,width,videoHeight,TRUE);int y=pad+videoHeight+gap;
+ int h=max(G(26),D(16));galBodyMove(galSeek,x,y,width,h,TRUE);y+=h;
+ h=max(G(22),D(20));galBodyMove(galRuler,x,y,width,h,TRUE);y+=h;
+ h=max(G(30),D(18));galBodyMove(galClock,x,y,width,h,TRUE);y+=h+gap;
+ h=max(G(38),D(24));galBodyMove(galPlay,x,y,G(270),h,TRUE);galBodyMove(galBack,x+G(280),y,width-G(280),h,TRUE);y+=h+gap;
+ h=max(G(36),D(22));galBodyMove(galKeep,x,y,(width-gap)/2,h,TRUE);galBodyMove(galRemove,x+(width+gap)/2,y,(width-gap)/2,h,TRUE);y+=h+gap;
+ h=max(G(108),D(60));galBodyMove(galFilm,x,y,width,h,TRUE);y+=h+gap;
+ h=max(G(30),D(20));galBodyMove(galFromLabel,x,y,G(85),h,TRUE);galBodyMove(galFromEdit,x+G(87),y,G(125),h,TRUE);galBodyMove(galToLabel,x+G(232),y,G(80),h,TRUE);galBodyMove(galToEdit,x+G(314),y,G(125),h,TRUE);y+=h+gap;
+ int small=max(G(25),D(20));h=max(G(54),small*2+gap);galBodyMove(galRangesList,x,y,width-G(230),h,TRUE);galBodyMove(galAddRange,x+width-G(220),y,G(220),small,TRUE);galBodyMove(galDropRange,x+width-G(220),y+small+gap,G(220),small,TRUE);y+=h+gap;
+ h=max(G(34),D(22));galBodyMove(galPauseButton,x,y,G(215),h,TRUE);galBodyMove(GetDlgItem(gal,147),x+G(225),y,G(200),h,TRUE);galBodyMove(galPauseSeconds,x+G(430),y,G(90),h,TRUE);y+=h+gap;
+ galBodyMove(galPauseMode,x,y,width,G(160),TRUE);y+=row+gap;
  SCROLLINFO scroll={sizeof(scroll),SIF_RANGE|SIF_PAGE|SIF_POS};scroll.nMax=y;scroll.nPage=galFooterTop;scroll.nPos=galScrollY;SetScrollInfo(gal,SB_VERT,&scroll,TRUE);galScrollY=GetScrollPos(gal,SB_VERT);
- MoveWindow(galExportQuality,x,galFooterTop+G(4),max(G(200),width-G(140)),G(180),TRUE);MoveWindow(galScaleButton,x+width-G(130),galFooterTop+G(4),G(130),G(32),TRUE);
- MoveWindow(galSplitCheck,x,galFooterTop+G(38),width,G(32),TRUE);MoveWindow(galEstimate,x,galFooterTop+G(76),width,G(28),TRUE);MoveWindow(galSave,x,galFooterTop+G(106),width,G(42),TRUE);MoveWindow(galStatus,x,galFooterTop+G(152),width,G(44),TRUE);if(galPlayer)IMFPMediaPlayer_UpdateVideo(galPlayer);
+ y=galFooterTop+gap;MoveWindow(galExportQuality,x,y,max(G(200),width-G(140)),G(180),TRUE);MoveWindow(galScaleButton,x+width-G(130),y,G(130),row,TRUE);y+=row+gap;
+ MoveWindow(galSplitCheck,x,y,width,row,TRUE);y+=row+gap;MoveWindow(galEstimate,x,y,width,estimate,TRUE);y+=estimate+gap;
+ MoveWindow(galSave,x,y,width,save,TRUE);y+=save+gap;MoveWindow(galStatus,x,y,width,status,TRUE);if(galPlayer)IMFPMediaPlayer_UpdateVideo(galPlayer);
 }
+
 static LRESULT CALLBACK galVideoProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_PAINT){PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);RECT r;GetClientRect(w,&r);
   if(galPlayer)IMFPMediaPlayer_UpdateVideo(galPlayer);
@@ -405,7 +416,7 @@ static LRESULT CALLBACK galProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
  case WM_NOTIFY:{NMHDR *h=(NMHDR*)lp;if(h->hwndFrom==galList&&h->code==LVN_ITEMCHANGED&&!galBuilding){NMLISTVIEW *n=(NMLISTVIEW*)lp;galBrowserSelection();if(!galJob&&(n->uNewState&LVIS_SELECTED)&&!(n->uOldState&LVIS_SELECTED)&&n->iItem>=0&&n->iItem<galFileCount)galLoad(galFiles[n->iItem].path);}return 0;}
  case WM_HSCROLL:{if((HWND)lp==galSeek&&galDuration>0){double at=galDuration*SendMessageW(galSeek,TBM_GETPOS,0,0)/10000.;galDragging=LOWORD(wp)==TB_THUMBTRACK;galUpdateClock(at);if(!galDragging)galPositionTo(at);}return 0;}
  case WM_COMMAND:{
-  int id=LOWORD(wp),code=HIWORD(wp);if(id>=1000&&id<1009){uiScaleCommand(id);return 0;}
+  int id=LOWORD(wp),code=HIWORD(wp);if(id>=1000&&id<1000+(int)(sizeof(uiScales)/sizeof(uiScales[0]))){uiScaleCommand(id);return 0;}
   if((id==114||id==115)&&code==EN_CHANGE&&!galEditing&&galDuration>0){if(galReadRangeEdits()){galFillRanges();galUpdateEstimate();InvalidateRect(galFilm,NULL,FALSE);}return 0;}
   if(id==102&&galInput[0]){if(galPlayer){MFP_MEDIAPLAYER_STATE state;IMFPMediaPlayer_GetState(galPlayer,&state);if(state==MFP_MEDIAPLAYER_STATE_PLAYING)IMFPMediaPlayer_Pause(galPlayer);else IMFPMediaPlayer_Play(galPlayer);}else if(!galPreviewThread||WaitForSingleObject(galPreviewThread,0)==WAIT_OBJECT_0)galPreviewStart(0,1);else InterlockedExchange(&galPreviewPaused,!galPreviewPaused);galUpdateClock(galCurrentSeconds());}
   if(id==103&&galInput[0])ShellExecuteW(w,L"open",galInput,NULL,NULL,SW_SHOWNORMAL);

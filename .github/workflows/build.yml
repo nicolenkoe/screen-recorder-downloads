@@ -54,8 +54,8 @@ jobs:
       - run: bash scripts/build-windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-3.1.4
-          path: build/windows/ScreenRecorder-Windows-3.1.4.exe
+          name: windows-3.1.5
+          path: build/windows/ScreenRecorder-Windows-3.1.5.exe
   windows-ui:
     needs: windows
     runs-on: windows-latest
@@ -69,7 +69,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: windows-3.1.4
+          name: windows-3.1.5
           path: binary
       - name: Verify native gallery open, playback, selection and close
         run: python tests/windows-gallery-smoke.py (Get-ChildItem binary/*.exe).FullName
@@ -77,6 +77,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view windows-3.1.4 *> $null
+          gh release view windows-3.1.5 *> $null
           if ($LASTEXITCODE -eq 0) { Write-Output 'Keeping existing release immutable'; exit 0 }
-          gh release create windows-3.1.4 binary/ScreenRecorder-Windows-3.1.4.exe --prerelease --title "Windows 3.1.4 (тестовая)" --notes "Editor now follows the shared UI scale and provides its own Scale menu. Save and export quality stay pinned at the bottom, with scrolling for remaining controls. Adds a default up-to-32-MB export mode, bitrate/size estimate based on selected duration, 720p scaling, actual output-size verification and automatic stronger-compression retry. Other export quality presets are available. Size estimates are approximate; target mode never saves an output above 32,000,000 bytes."
+          gh release create windows-3.1.5 binary/ScreenRecorder-Windows-3.1.5.exe --prerelease --title "Windows 3.1.5 (тестовая)" --notes "Adds shared 60% and 90% scales to the main recorder and editor. Editor groups use minimum native control heights and adaptive spacing so quality, split, estimate and Save controls do not overlap at small scales. Native Windows layout checks exercise 25/50/60/75/90/100 percent, plus recording, export under 32 MB, multi-part export and desktop shortcut launch."
