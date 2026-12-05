@@ -420,7 +420,7 @@ static void galExportTick(void){
    }
   }
   if(code==0&&frames>0&&galCalculateOnly){
-   WIN32_FILE_ATTRIBUTE_DATA attr;if(GetFileAttributesExW(galTemp,GetFileExInfoStandard,&attr)){wcscpy(galCachePath,galTemp);galCacheValid=1;galCacheBytes=((ULONGLONG)attr.nFileSizeHigh<<32)|attr.nFileSizeLow;double mb=(((ULONGLONG)attr.nFileSizeHigh<<32)|attr.nFileSizeLow)/1000000.;wchar_t label[200];swprintf(label,200,L"Рассчитано: %.2f МБ · готовый файл без повторного сжатия",mb);SetWindowTextW(galEstimate,label);SetWindowTextW(galStatus,L"Размер рассчитан по готовому видео. Нажмите «Сохранить копию».");DeleteFileW(galFilterPath);DeleteFileW(galProgressPath);return;}
+   WIN32_FILE_ATTRIBUTE_DATA attr;if(GetFileAttributesExW(galTemp,GetFileExInfoStandard,&attr)){wcscpy(galCachePath,galTemp);galCacheValid=1;galCacheBytes=((ULONGLONG)attr.nFileSizeHigh<<32)|attr.nFileSizeLow;double mb=(((ULONGLONG)attr.nFileSizeHigh<<32)|attr.nFileSizeLow)/1048576.;wchar_t label[200];swprintf(label,200,L"Рассчитано: %.2f МБ · %llu байт",mb,(unsigned long long)galCacheBytes);SetWindowTextW(galEstimate,label);SetWindowTextW(galStatus,L"Размер рассчитан по готовому видео. Нажмите «Сохранить копию».");DeleteFileW(galFilterPath);DeleteFileW(galProgressPath);return;}
   }
 
   if(code==0&&frames>0&&CopyFileW(galTemp,galOutput,TRUE)){
