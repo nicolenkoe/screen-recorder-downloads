@@ -8,7 +8,11 @@ typedef struct {wchar_t name[260],path[4096];ULONGLONG size,date;} GalFile;
 static GalFile *galFiles;static int galFileCount,galView=2,galSelecting=0,galBuilding=0;
 static HWND galClock,galRuler,galFilm,galKeep,galRemove,galRangesList,galAddRange,galDropRange,galViewBox,galSelectButton,galDeleteButton,galActionsButton;
 static HIMAGELIST galImages;static EditRange galRanges[EDIT_MAX_RANGES];static int galRangeCount=1,galActiveRange=0,galRemoveMode=0,galEditing=0;
-static HWND galExportQuality,galEstimate,galScaleButton;static int galScrollY,galFooterTop;
+static HWND galExportQuality,galEstimate,galScaleButton,galSplitCheck;static int galSplitExport;static wchar_t galPartPrefix[4200];
+static int galLimited(int q){return q==0||q>=4;}
+static int galHeight(int q){return q==4?480:q==5?360:q==6?240:q==0||q==3?720:0;}
+static double galCap(int q){return q==4?800000:q==5?450000:q==6?220000:q==1?8000000:q==2?3000000:q==3?700000:6000000;}
+static int galScrollY,galFooterTop;
 static int galExportRetry=0,galRetryCount=0;static EditRange galRetryRanges[EDIT_MAX_RANGES+1];static double galEncodeBitrate=0;
 static void galUpdateEstimate(void);
 static HWND galPauseButton,galPauseSeconds,galPauseMode;static int galProtectAudio=1;static int galAnalyzing=0;static double galPauseLimit=1;
@@ -265,7 +269,7 @@ static void galLoad(const wchar_t *path){
  EnableWindow(galSave,galDuration>0);InvalidateRect(galRuler,NULL,TRUE);InvalidateRect(galVideo,NULL,TRUE);
 }
 static void galEditEnabled(int enabled){
- EnableWindow(galList,enabled);HWND items[]={galFilm,galFromEdit,galToEdit,galAddRange,galDropRange,galRangesList,galKeep,galRemove,galViewBox,galSelectButton,galDeleteButton,galActionsButton,galPauseButton,galPauseSeconds,galPauseMode,galExportQuality};
+ EnableWindow(galList,enabled);HWND items[]={galFilm,galFromEdit,galToEdit,galAddRange,galDropRange,galRangesList,galKeep,galRemove,galViewBox,galSelectButton,galDeleteButton,galActionsButton,galPauseButton,galPauseSeconds,galPauseMode,galExportQuality,galSplitCheck};
  for(unsigned i=0;i<sizeof(items)/sizeof(*items);i++)EnableWindow(items[i],enabled);EnableWindow(GetDlgItem(gal,143),enabled);
 }
 static void galCancelExport(void){
@@ -275,12 +279,16 @@ static void galCancelExport(void){
 static void galExportPlan(const EditRange *keep,int count,int single){
  if(galJob||!galInput[0])return;if(!galExportRetry){memcpy(galRetryRanges,keep,count*sizeof(EditRange));galRetryCount=count;}galSingleExport=single;if(count<1){MessageBoxW(gal,L"После обрезки не остаётся видео. Измените выделение.",L"Границы обрезки",MB_OK|MB_ICONINFORMATION);return;}
  ULONGLONG id=GetTickCount64();swprintf(galOutput,4200,L"%ls\\%ls_%llu.mp4",galFolder,single?L"Фрагмент":L"Обрезка",id);swprintf(galTemp,4200,L"%ls\\trim_%llu.mp4",appDir,id);swprintf(galLog,4200,L"%ls\\trim_%llu.log",appDir,id);swprintf(galFilterPath,4200,L"%ls\\trim_%llu.filter",appDir,id);swprintf(galProgressPath,4200,L"%ls\\trim_%llu.progress",appDir,id);
- FILE *filter=_wfopen(galFilterPath,L"wb");if(!filter){MessageBoxW(gal,L"Нет доступа к папке временных файлов.",L"Сохранение",MB_OK);return;}int quality=(int)SendMessageW(galExportQuality,CB_GETCURSEL,0,0);int valid=edit_write_graph_scaled(filter,keep,count,galHasAudio,quality==0||quality==3?720:0);if(fclose(filter)!=0)valid=0;if(!valid)return;
+ FILE *filter=_wfopen(galFilterPath,L"wb");if(!filter){MessageBoxW(gal,L"Нет доступа к папке временных файлов.",L"Сохранение",MB_OK);return;}int quality=(int)SendMessageW(galExportQuality,CB_GETCURSEL,0,0);int valid=edit_write_graph_scaled(filter,keep,count,galHasAudio,galHeight(quality));if(fclose(filter)!=0)valid=0;if(!valid)return;
  galExportLength=0;for(int i=0;i<count;i++)galExportLength+=keep[i].end-keep[i].start;
- double ab=quality==0?64000:160000;galEncodeBitrate=quality==0?min(6000000.,(32000000.*8*.85/galExportLength-ab)*pow(.75,galExportRetry)):0;
- if(quality==0&&galEncodeBitrate<16000){SetWindowTextW(galStatus,L"Для лимита 32 МБ выбран слишком длинный фрагмент. Укоротите его или выберите обычное качество.");DeleteFileW(galFilterPath);return;}
- wchar_t videoOptions[220];if(quality==0)swprintf(videoOptions,220,L"-preset veryfast -b:v %.0f -maxrate %.0f -bufsize %.0f",galEncodeBitrate,galEncodeBitrate,galEncodeBitrate*2);else swprintf(videoOptions,220,L"-preset veryfast -crf %d",quality==1?18:quality==3?30:23);
- wchar_t cmd[24000];swprintf(cmd,24000,L"\"%ls\" -hide_banner -nostdin -n -progress \"%ls\" -i \"%ls\" -filter_complex_script \"%ls\" -map \"%ls\" %ls -c:v libx264 %ls -threads 2 -pix_fmt yuv420p %ls -movflags +faststart \"%ls\"",ffmpeg,galProgressPath,galInput,galFilterPath,quality==0||quality==3?L"[vscaled]":L"[vout]",galHasAudio?L"-map \"[aout]\"":L"",videoOptions,galHasAudio?(quality==0?L"-c:a aac -b:a 64k":L"-c:a aac -b:a 160k"):L"-an",galTemp);
+ galSplitExport=SendMessageW(galSplitCheck,BM_GETCHECK,0,0)==BST_CHECKED;double ab=galLimited(quality)||galSplitExport?64000:160000;galEncodeBitrate=galSplitExport?galCap(quality)*pow(.75,galExportRetry):galLimited(quality)?min(galCap(quality),(32000000.*8*.85/galExportLength-ab)*pow(.75,galExportRetry)):0;
+ if(galLimited(quality)&&galEncodeBitrate<16000){SetWindowTextW(galStatus,L"Для лимита 32 МБ выбран слишком длинный фрагмент. Укоротите его или выберите обычное качество.");DeleteFileW(galFilterPath);return;}
+ wchar_t videoOptions[220];if(galLimited(quality)||galSplitExport)swprintf(videoOptions,220,L"-preset veryfast -b:v %.0f -maxrate %.0f -bufsize %.0f",galEncodeBitrate,galEncodeBitrate,galEncodeBitrate*2);else swprintf(videoOptions,220,L"-preset veryfast -crf %d",quality==1?18:quality==3?30:23);
+ wchar_t cmd[24000];swprintf(cmd,24000,L"\"%ls\" -hide_banner -nostdin -n -progress \"%ls\" -i \"%ls\" -filter_complex_script \"%ls\" -map \"%ls\" %ls -c:v libx264 %ls -threads 2 -pix_fmt yuv420p %ls -movflags +faststart \"%ls\"",ffmpeg,galProgressPath,galInput,galFilterPath,galHeight(quality)?L"[vscaled]":L"[vout]",galHasAudio?L"-map \"[aout]\"":L"",videoOptions,galHasAudio?(galLimited(quality)||galSplitExport?L"-c:a aac -b:a 64k":L"-c:a aac -b:a 160k"):L"-an",galTemp);
+ if(galSplitExport){
+  swprintf(galPartPrefix,4200,L"%ls\\part_%llu_",appDir,id);double chunk=24000000.*8/(galEncodeBitrate+ab);wchar_t extra[1200];swprintf(extra,1200,L" -force_key_frames \"expr:gte(t,n_forced*%.6f)\" -f segment -segment_time %.6f -reset_timestamps 1 -segment_format mp4 -segment_format_options movflags=+faststart \"%ls%%04d.mp4\"",chunk,chunk,galPartPrefix);
+  wchar_t *tail=wcsstr(cmd,L" -movflags +faststart");if(tail)wcscpy(tail,extra);
+ }
  SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};HANDLE log=CreateFileW(galLog,GENERIC_WRITE,FILE_SHARE_READ,&sa,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL),nul=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,NULL);
  if(log==INVALID_HANDLE_VALUE||nul==INVALID_HANDLE_VALUE){if(log!=INVALID_HANDLE_VALUE)CloseHandle(log);if(nul!=INVALID_HANDLE_VALUE)CloseHandle(nul);return;}
  STARTUPINFOW si={0};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdInput=nul;si.hStdOutput=si.hStdError=log;PROCESS_INFORMATION process={0};int ok=appCreateProcess(ffmpeg,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,appDir,&si,&process);CloseHandle(log);CloseHandle(nul);
@@ -304,15 +312,15 @@ static void galSavePiece(POINT screen){
  int selected=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,screen.x,screen.y,0,gal,NULL);DestroyMenu(m);if(selected==1&&chosen>=0){galExportRetry=0;galExportPlan(&keep[chosen],1,1);}
 }
 static void galUpdateEstimate(void){
- if(!galEstimate||galDuration<=0)return;EditRange keep[EDIT_MAX_RANGES+1];int count=edit_plan(galRanges,galRangeCount,galDuration,galRemoveMode,keep);double seconds=0;for(int i=0;i<count;i++)seconds+=keep[i].end-keep[i].start;int quality=(int)SendMessageW(galExportQuality,CB_GETCURSEL,0,0);double ab=galHasAudio?(quality==0?64000:160000):0,vb=quality==0?min(6000000.,32000000.*8*.85/max(.001,seconds)-(galHasAudio?64000:0)):quality==1?8000000:quality==3?700000:3000000;
- wchar_t label[240];if(!count)wcscpy(label,L"Не остаётся видео — измените выделение");else if(vb<16000)wcscpy(label,L"Для лимита 32 МБ нужно укоротить выбранное видео");else swprintf(label,240,quality==0?L"Ожидается ≈ %.1f МБ · лимит 32 МБ · %.0f кбит/с":L"Оценка ≈ %.1f МБ · точный размер — после сохранения",((vb+ab)*seconds/8*1.05+65536)/1000000.,vb/1000);SetWindowTextW(galEstimate,label);
+ if(!galEstimate||galDuration<=0)return;EditRange keep[EDIT_MAX_RANGES+1];int count=edit_plan(galRanges,galRangeCount,galDuration,galRemoveMode,keep);double seconds=0;for(int i=0;i<count;i++)seconds+=keep[i].end-keep[i].start;int quality=(int)SendMessageW(galExportQuality,CB_GETCURSEL,0,0);double ab=galHasAudio?(galLimited(quality)?64000:160000):0,vb=galLimited(quality)?min(galCap(quality),32000000.*8*.85/max(.001,seconds)-(galHasAudio?64000:0)):galCap(quality);
+ wchar_t label[240];if(!count)wcscpy(label,L"Не остаётся видео — измените выделение");else if(vb<16000)wcscpy(label,L"Для лимита 32 МБ нужно укоротить выбранное видео");else swprintf(label,240,galLimited(quality)?L"Ожидается ≈ %.1f МБ · лимит 32 МБ · %.0f кбит/с":L"Оценка ≈ %.1f МБ · точный размер — после сохранения",((vb+ab)*seconds/8*1.05+65536)/1000000.,vb/1000);if(galSplitCheck&&SendMessageW(galSplitCheck,BM_GETCHECK,0,0)==BST_CHECKED)swprintf(label,240,L"Части не более 32 МБ · примерно %d частей · %.0f кбит/с",max(1,(int)ceil(seconds*(galCap(quality)+ab)/(24000000.*8))),galCap(quality)/1000);SetWindowTextW(galEstimate,label);
 }
 static HWND galImportButton;
 static void galBodyMove(HWND w,int x,int y,int width,int height,BOOL repaint){
  y-=galScrollY;MoveWindow(w,x,y,max(1,width),max(1,height),repaint);int top=max(0,-y),bottom=min(height,galFooterTop-y);HRGN clip=CreateRectRgn(0,top,max(1,width),max(top,bottom));SetWindowRgn(w,clip,TRUE);
 }
 static void galLayout(void){
- RECT r;GetClientRect(gal,&r);int pad=G(16),left=G(340),x=left+pad,width=max(G(380),r.right-x-pad),videoHeight=max(G(140),r.bottom-G(690));galFooterTop=max(G(150),r.bottom-G(164));
+ RECT r;GetClientRect(gal,&r);int pad=G(16),left=G(340),x=left+pad,width=max(G(380),r.right-x-pad),videoHeight=max(G(140),r.bottom-G(690));galFooterTop=max(G(150),r.bottom-G(200));
  MoveWindow(galImportButton,pad,pad,left-pad*2,G(36),TRUE);MoveWindow(galViewBox,pad,G(60),left-pad*2,G(180),TRUE);MoveWindow(galSelectButton,pad,G(103),G(145),G(34),TRUE);MoveWindow(galDeleteButton,pad+G(154),G(103),left-pad*2-G(154),G(34),TRUE);MoveWindow(galActionsButton,pad,G(143),left-pad*2,G(34),TRUE);MoveWindow(galList,pad,G(186),left-pad*2,max(G(100),r.bottom-G(202)),TRUE);
  galBodyMove(galVideo,x,pad,width,videoHeight,TRUE);int y=pad+videoHeight+G(8);
  galBodyMove(galSeek,x,y,width,G(26),TRUE);y+=G(26);galBodyMove(galRuler,x,y,width,G(22),TRUE);y+=G(22);galBodyMove(galClock,x,y,width,G(30),TRUE);y+=G(36);
@@ -324,7 +332,7 @@ static void galLayout(void){
  galBodyMove(galPauseButton,x,y,G(215),G(34),TRUE);galBodyMove(GetDlgItem(gal,147),x+G(225),y,G(200),G(34),TRUE);galBodyMove(galPauseSeconds,x+G(430),y,G(90),G(34),TRUE);y+=G(40);galBodyMove(galPauseMode,x,y,width,G(160),TRUE);y+=G(36);
  SCROLLINFO scroll={sizeof(scroll),SIF_RANGE|SIF_PAGE|SIF_POS};scroll.nMax=y;scroll.nPage=galFooterTop;scroll.nPos=galScrollY;SetScrollInfo(gal,SB_VERT,&scroll,TRUE);galScrollY=GetScrollPos(gal,SB_VERT);
  MoveWindow(galExportQuality,x,galFooterTop+G(4),max(G(200),width-G(140)),G(180),TRUE);MoveWindow(galScaleButton,x+width-G(130),galFooterTop+G(4),G(130),G(32),TRUE);
- MoveWindow(galEstimate,x,galFooterTop+G(40),width,G(28),TRUE);MoveWindow(galSave,x,galFooterTop+G(70),width,G(42),TRUE);MoveWindow(galStatus,x,galFooterTop+G(116),width,G(44),TRUE);if(galPlayer)IMFPMediaPlayer_UpdateVideo(galPlayer);
+ MoveWindow(galSplitCheck,x,galFooterTop+G(38),width,G(32),TRUE);MoveWindow(galEstimate,x,galFooterTop+G(76),width,G(28),TRUE);MoveWindow(galSave,x,galFooterTop+G(106),width,G(42),TRUE);MoveWindow(galStatus,x,galFooterTop+G(152),width,G(44),TRUE);if(galPlayer)IMFPMediaPlayer_UpdateVideo(galPlayer);
 }
 static LRESULT CALLBACK galVideoProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_PAINT){PAINTSTRUCT p;HDC dc=BeginPaint(w,&p);RECT r;GetClientRect(w,&r);
@@ -364,7 +372,12 @@ static void galExportTick(void){
   DWORD code;GetExitCodeProcess(galJob,&code);CloseHandle(galJob);galJob=NULL;galEditEnabled(1);SetWindowTextW(galSave,L"Сохранить копию");
   if(galAnalyzing){galPausesDone(code);return;}
   unsigned long long frames=0;FILE *progressFile=_wfopen(galProgressPath,L"rb");if(progressFile){char line[512];while(fgets(line,sizeof(line),progressFile))if(!strncmp(line,"frame=",6)){unsigned long long n=strtoull(line+6,NULL,10);if(n>frames)frames=n;}fclose(progressFile);}
-  if(code==0&&frames>0&&SendMessageW(galExportQuality,CB_GETCURSEL,0,0)==0){WIN32_FILE_ATTRIBUTE_DATA info;if(!GetFileAttributesExW(galTemp,GetFileExInfoStandard,&info))code=1;else if((((ULONGLONG)info.nFileSizeHigh<<32)|info.nFileSizeLow)>32000000){DeleteFileW(galTemp);DeleteFileW(galFilterPath);DeleteFileW(galProgressPath);if(galExportRetry<3){galExportRetry++;galExportPlan(galRetryRanges,galRetryCount,galSingleExport);SetWindowTextW(galStatus,L"Усиливаем сжатие, чтобы уложиться в 32 МБ…");}else SetWindowTextW(galStatus,L"Не удалось уложить в 32 МБ. Укоротите фрагмент. Исходник сохранён.");return;}}
+  if(galSplitExport){
+   int parts=0,large=0;wchar_t part[4300];for(int i=0;i<10000;i++){swprintf(part,4300,L"%ls%04d.mp4",galPartPrefix,i);WIN32_FILE_ATTRIBUTE_DATA attr;if(!GetFileAttributesExW(part,GetFileExInfoStandard,&attr))break;parts++;if(attr.nFileSizeHigh||attr.nFileSizeLow>32000000||!attr.nFileSizeLow)large=1;}
+   if(code==0&&parts&&!large){int copied=0;wchar_t dest[4300];const wchar_t *base=wcsrchr(galPartPrefix,L'\\');for(int i=0;i<parts;i++){swprintf(part,4300,L"%ls%04d.mp4",galPartPrefix,i);swprintf(dest,4300,L"%ls\\Часть_%ls%04d.mp4",galFolder,base?base+1:galPartPrefix,i+1);if(!CopyFileW(part,dest,TRUE))break;copied++;}if(copied==parts){for(int i=0;i<parts;i++){swprintf(part,4300,L"%ls%04d.mp4",galPartPrefix,i);DeleteFileW(part);}galRefresh(dest);wchar_t text[150];swprintf(text,150,L"Сохранено частей: %d. Каждая не более 32 МБ. Исходник сохранён.",parts);SetWindowTextW(galStatus,text);return;}}
+   for(int i=0;i<parts;i++){swprintf(part,4300,L"%ls%04d.mp4",galPartPrefix,i);DeleteFileW(part);}if(large&&galExportRetry<3){galExportRetry++;galExportPlan(galRetryRanges,galRetryCount,galSingleExport);return;}SetWindowTextW(galStatus,L"Не удалось сохранить все части до 32 МБ. Исходник сохранён.");return;
+  }
+  if(code==0&&frames>0&&galLimited((int)SendMessageW(galExportQuality,CB_GETCURSEL,0,0))){WIN32_FILE_ATTRIBUTE_DATA info;if(!GetFileAttributesExW(galTemp,GetFileExInfoStandard,&info))code=1;else if((((ULONGLONG)info.nFileSizeHigh<<32)|info.nFileSizeLow)>32000000){DeleteFileW(galTemp);DeleteFileW(galFilterPath);DeleteFileW(galProgressPath);if(galExportRetry<3){galExportRetry++;galExportPlan(galRetryRanges,galRetryCount,galSingleExport);SetWindowTextW(galStatus,L"Усиливаем сжатие, чтобы уложиться в 32 МБ…");}else SetWindowTextW(galStatus,L"Не удалось уложить в 32 МБ. Укоротите фрагмент. Исходник сохранён.");return;}}
   if(code==0&&frames>0&&CopyFileW(galTemp,galOutput,TRUE)){
    DeleteFileW(galTemp);DeleteFileW(galLog);DeleteFileW(galFilterPath);DeleteFileW(galProgressPath);
    if(galSingleExport){EditRange ranges[EDIT_MAX_RANGES];memcpy(ranges,galRanges,sizeof(ranges));int count=galRangeCount,active=galActiveRange,remove=galRemoveMode;double position=galPosition;wchar_t input[4096];wcscpy(input,galInput);galRefresh(input);memcpy(galRanges,ranges,sizeof(ranges));galRangeCount=count;galActiveRange=active;galSetMode(remove);galSyncRangeFields();galPositionTo(position);SetWindowTextW(galStatus,L"Фрагмент сохранён отдельно. Можно сохранить следующий кусочек.");}
@@ -396,7 +409,7 @@ static LRESULT CALLBACK galProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
   if((id==114||id==115)&&code==EN_CHANGE&&!galEditing&&galDuration>0){if(galReadRangeEdits()){galFillRanges();galUpdateEstimate();InvalidateRect(galFilm,NULL,FALSE);}return 0;}
   if(id==102&&galInput[0]){if(galPlayer){MFP_MEDIAPLAYER_STATE state;IMFPMediaPlayer_GetState(galPlayer,&state);if(state==MFP_MEDIAPLAYER_STATE_PLAYING)IMFPMediaPlayer_Pause(galPlayer);else IMFPMediaPlayer_Play(galPlayer);}else if(!galPreviewThread||WaitForSingleObject(galPreviewThread,0)==WAIT_OBJECT_0)galPreviewStart(0,1);else InterlockedExchange(&galPreviewPaused,!galPreviewPaused);galUpdateClock(galCurrentSeconds());}
   if(id==103&&galInput[0])ShellExecuteW(w,L"open",galInput,NULL,NULL,SW_SHOWNORMAL);
-  if(id==104)galExport();if(id==151)uiScaleMenuAt(gal,galScaleButton);if(id==149&&code==CBN_SELCHANGE)galUpdateEstimate();
+  if(id==104)galExport();if(id==151)uiScaleMenuAt(gal,galScaleButton);if(id==149&&code==CBN_SELCHANGE)galUpdateEstimate();if(id==152){SendMessageW(galSplitCheck,BM_SETCHECK,SendMessageW(galSplitCheck,BM_GETCHECK,0,0)==BST_CHECKED?BST_UNCHECKED:BST_CHECKED,0);galUpdateEstimate();}
   if(id==145)galFindPauses();
   if(id==130&&!galJob)galSetMode(0);if(id==131&&!galJob)galSetMode(1);
   if(id==132&&code==LBN_SELCHANGE&&!galJob){int i=(int)SendMessageW(galRangesList,LB_GETCURSEL,0,0);if(i>=0&&i<galRangeCount){galActiveRange=i;galSyncRangeFields();galPositionTo(galRanges[i].start);}}
@@ -429,7 +442,7 @@ static void galShow(const wchar_t *path){
  galRangesList=galControl(L"LISTBOX",L"",132,LBS_NOTIFY|WS_VSCROLL|WS_TABSTOP);galAddRange=galControl(L"BUTTON",L"+ Фрагмент",133,WS_TABSTOP);galDropRange=galControl(L"BUTTON",L"Убрать фрагмент",134,WS_TABSTOP);
  galPauseButton=galControl(L"BUTTON",L"Убрать паузы…",145,WS_TABSTOP);galControl(L"STATIC",L"Оставлять не более, с",147,SS_CENTERIMAGE);galPauseSeconds=galControl(L"EDIT",L"1",146,WS_TABSTOP|ES_AUTOHSCROLL);
  galPauseMode=galControl(L"COMBOBOX",L"",148,CBS_DROPDOWNLIST|WS_TABSTOP);SendMessageW(galPauseMode,CB_ADDSTRING,0,(LPARAM)L"Сохранять речь и звук (по умолчанию)");SendMessageW(galPauseMode,CB_ADDSTRING,0,(LPARAM)L"Только по картинке — звук вырезок удалится");SendMessageW(galPauseMode,CB_SETCURSEL,0,0);
- galExportQuality=galControl(L"COMBOBOX",L"",149,CBS_DROPDOWNLIST|WS_TABSTOP);const wchar_t *qualityNames[]={L"До 32 МБ для отправки · авто / 720p",L"Высокое качество · исходное разрешение",L"Обычное качество · исходное разрешение",L"Компактный файл · 720p"};for(int i=0;i<4;i++)SendMessageW(galExportQuality,CB_ADDSTRING,0,(LPARAM)qualityNames[i]);SendMessageW(galExportQuality,CB_SETCURSEL,0,0);galEstimate=galControl(L"STATIC",L"Размер после сохранения",150,SS_CENTERIMAGE);galScaleButton=galControl(L"BUTTON",L"Масштаб",151,WS_TABSTOP);
+ galExportQuality=galControl(L"COMBOBOX",L"",149,CBS_DROPDOWNLIST|WS_TABSTOP);const wchar_t *qualityNames[]={L"До 32 МБ для отправки · авто / 720p",L"Высокое качество · исходное разрешение",L"Обычное качество · исходное разрешение",L"Компактный файл · 720p",L"480p · до 32 МБ",L"360p · до 32 МБ",L"240p · до 32 МБ"};for(int i=0;i<7;i++)SendMessageW(galExportQuality,CB_ADDSTRING,0,(LPARAM)qualityNames[i]);SendMessageW(galExportQuality,CB_SETCURSEL,0,0);galEstimate=galControl(L"STATIC",L"Размер после сохранения",150,SS_CENTERIMAGE);galSplitCheck=galControl(L"BUTTON",L"Разделить на файлы до 32 МБ",152,WS_TABSTOP|BS_AUTOCHECKBOX);SetPropW(galSplitCheck,L"RecorderCheck",(HANDLE)1);SetWindowSubclass(galSplitCheck,uiButtonProc,1,0);galScaleButton=galControl(L"BUTTON",L"Масштаб",151,WS_TABSTOP);
  galSave=galControl(L"BUTTON",L"Сохранить копию",104,WS_TABSTOP);galStatus=galControl(L"STATIC",L"",0,0);
  galScrollY=0;galSelecting=0;galView=2;galLayout();SetTimer(gal,1,200,NULL);ShowWindow(gal,SW_SHOW);galRefresh(path);
 }
