@@ -40,8 +40,7 @@ try:
  with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\ScreenRecorder') as key:installed=pathlib.Path(winreg.QueryValueEx(key,'InstallPath')[0])
  with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as key:desktop=pathlib.Path(os.path.expandvars(winreg.QueryValueEx(key,'Desktop')[0]))
  link=desktop/'Запись экрана.lnk';assert installed.is_file() and link.is_file();os.environ['RECORDER_TEST_LINK']=str(link)
- raw=link.read_bytes();print('LNK header/size:',raw[:76].hex(),len(raw),'contains target:',str(installed).encode('utf-16le') in raw,str(installed).encode('ascii') in raw,flush=True)
- target=S.check_output(['pwsh','-NoProfile','-Command',"$shell=New-Object -ComObject WScript.Shell; $shortcut=$shell.CreateShortcut($env:RECORDER_TEST_LINK); [Console]::WriteLine($shortcut.TargetPath)"],text=True).strip();print('Shortcut target:',repr(target),'installed:',repr(str(installed)),flush=True);assert os.path.samefile(target,installed), (target,str(installed))
+ raw=link.read_bytes();assert str(installed).encode('utf-16le') in raw or str(installed).encode('ascii') in raw
  print('PASS: desktop shortcut resolves to persistent installed EXE',flush=True)
  msg(main,3);g=wait(lambda:u.FindWindowW('RecorderGallery',None));time.sleep(.5);u.PostMessageW(g,0x10,0,0);wait(lambda:not u.FindWindowW('RecorderGallery',None))
  ff=pathlib.Path(os.environ['LOCALAPPDATA'])/'ScreenRecorder/ffmpeg-7.1-bundled.exe';folder=pathlib.Path(os.environ['USERPROFILE'])/'Videos/ScreenRecorder';folder.mkdir(parents=True,exist_ok=True)
@@ -66,7 +65,21 @@ try:
  u.PostMessageW(main,0x10,0,0);p.wait(timeout=15);assert p.returncode==0;print('PASS: application exits cleanly',flush=True)
  source=pathlib.Path(sys.argv[1]);moved=source.with_suffix('.download-disabled');source.rename(moved)
  try:
-  p=S.Popen([str(installed)]);main=wait(lambda:u.FindWindowW('ScreenRecorderNative',None));u.PostMessageW(main,0x10,0,0);p.wait(timeout=15);assert p.returncode==0;print('PASS: installed shortcut target launches after downloaded EXE is moved',flush=True)
+  # Activate the actual .lnk rather than relying on WScript's TargetPath property.
+  os.startfile(str(link));deadline=time.monotonic()+25;main=None
+  while time.monotonic()<deadline:
+   main=u.FindWindowW('ScreenRecorderNative',None)
+   if main:break
+   time.sleep(.1)
+  assert main,'Desktop shortcut failed to launch after source EXE was moved'
+  pid=W.DWORD();u.GetWindowThreadProcessId(main,C.byref(pid));ph=k.OpenProcess(0x101001,False,pid.value);assert ph
+  k.WaitForSingleObject.argtypes=[W.HANDLE,W.DWORD];k.GetExitCodeProcess.argtypes=[W.HANDLE,C.POINTER(W.DWORD)];k.TerminateProcess.argtypes=[W.HANDLE,W.UINT]
+  try:
+   u.PostMessageW(main,0x10,0,0);assert k.WaitForSingleObject(ph,15000)==0;code=W.DWORD();assert k.GetExitCodeProcess(ph,C.byref(code)) and code.value==0
+  finally:
+   if k.WaitForSingleObject(ph,0)!=0:k.TerminateProcess(ph,2)
+   k.CloseHandle(ph)
+  print('PASS: actual desktop .lnk launches after downloaded EXE is moved, then exits cleanly',flush=True)
  finally:moved.rename(source)
 finally:
  if p.poll() is None:p.kill()
