@@ -324,7 +324,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR line,int show) {
     INITCOMMONCONTROLSEX common={sizeof(common),ICC_BAR_CLASSES};InitCommonControlsEx(&common);uiReadSettings();uiApplyTheme(uiThemeIndex);
     WNDCLASSW wc={0}; wc.lpfnWndProc=proc; wc.hInstance=instance; wc.lpszClassName=L"ScreenRecorderNative";
     wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(201));wc.hbrBackground=uiBgBrush; wc.hCursor=LoadCursorW(NULL,IDC_ARROW); RegisterClassW(&wc);
-    window=CreateWindowExW(0,wc.lpszClassName,L"Запись экрана 3.1.0 — запись и редактор",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_HSCROLL|WS_VSCROLL,CW_USEDEFAULT,CW_USEDEFAULT,1040,800,NULL,NULL,instance,NULL);
+    window=CreateWindowExW(0,wc.lpszClassName,L"Запись экрана 3.1.1 — запись и редактор",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_HSCROLL|WS_VSCROLL,CW_USEDEFAULT,CW_USEDEFAULT,1040,800,NULL,NULL,instance,NULL);
     typedef UINT(WINAPI *DpiWindow)(HWND);DpiWindow currentDpi=(DpiWindow)(void*)GetProcAddress(GetModuleHandleW(L"user32.dll"),"GetDpiForWindow");if(currentDpi){UINT dpiValue=currentDpi(window);if(dpiValue)uiDpi=(int)dpiValue;}
     uiDarkTitleBar(window);uiThemeButton=uiAdd(L"Внешний вид",730,14,145,32,11,L"BUTTON",WS_TABSTOP);
     uiFontButton=uiAdd(L"Масштаб",890,14,100,32,7,L"BUTTON",WS_TABSTOP);

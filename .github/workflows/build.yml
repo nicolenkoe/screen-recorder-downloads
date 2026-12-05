@@ -54,14 +54,14 @@ jobs:
       - run: bash scripts/build-windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-3.1.0
-          path: build/windows/ScreenRecorder-Windows-3.1.0.exe
+          name: windows-3.1.1
+          path: build/windows/ScreenRecorder-Windows-3.1.1.exe
       - name: Publish Windows download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view windows-3.1.0 >/dev/null 2>&1; then
-            echo 'Windows 3.1.0 already published; keeping its asset immutable.'
+          if gh release view windows-3.1.1 >/dev/null 2>&1; then
+            echo 'Windows 3.1.1 already published; keeping its asset immutable.'
           else
-            gh release create windows-3.1.0 build/windows/ScreenRecorder-Windows-3.1.0.exe --prerelease --title "Windows 3.1.0 (тестовая)" --notes "Automatic still-pause removal with conservative audio protection (non-silent sound above -50 dB and 250 ms margins; does not classify speech). Recording countdown 3-2-1, always-on-top recording panel and red frame; live microphone/system sound toggles; filmstrip editing with multiple keep/remove ranges and separate fragment export; imported videos, selectable thumbnail/list/table gallery, file actions; three themes, 110 percent scale and dark Windows title bars. Capture exclusion requires Windows support; if unavailable the app asks before displaying indicators that may appear in the recording."
+            gh release create windows-3.1.1 build/windows/ScreenRecorder-Windows-3.1.1.exe --prerelease --title "Windows 3.1.1 (тестовая)" --notes "Adds 75%, 50%, and 25% interface scales. Scale selection persists across restarts. A minimum window width keeps the Scale menu reachable at small sizes. Default scale remains 100%. Automated checks and compilation passed; physical Windows UI interaction remains unverified."
           fi
