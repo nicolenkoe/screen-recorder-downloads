@@ -54,8 +54,7 @@ try:
   if cycle==0:
    original=W.RECT();u.GetWindowRect(g,C.byref(original));u.SetForegroundWindow(g)
    def choose_scale(index,percent):
-    msg(g,151);time.sleep(.4)
-    for key in [0x24]+[0x28]*index+[0x0d]:u.keybd_event(key,0,0,0);u.keybd_event(key,0,2,0)
+    msg(g,1000+index)
     def selected():
      try:
       with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\ScreenRecorder') as key:return winreg.QueryValueEx(key,'FontPercent')[0]==percent

@@ -405,7 +405,7 @@ static LRESULT CALLBACK galProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
  case WM_NOTIFY:{NMHDR *h=(NMHDR*)lp;if(h->hwndFrom==galList&&h->code==LVN_ITEMCHANGED&&!galBuilding){NMLISTVIEW *n=(NMLISTVIEW*)lp;galBrowserSelection();if(!galJob&&(n->uNewState&LVIS_SELECTED)&&!(n->uOldState&LVIS_SELECTED)&&n->iItem>=0&&n->iItem<galFileCount)galLoad(galFiles[n->iItem].path);}return 0;}
  case WM_HSCROLL:{if((HWND)lp==galSeek&&galDuration>0){double at=galDuration*SendMessageW(galSeek,TBM_GETPOS,0,0)/10000.;galDragging=LOWORD(wp)==TB_THUMBTRACK;galUpdateClock(at);if(!galDragging)galPositionTo(at);}return 0;}
  case WM_COMMAND:{
-  int id=LOWORD(wp),code=HIWORD(wp);
+  int id=LOWORD(wp),code=HIWORD(wp);if(id>=1000&&id<1009){uiScaleCommand(id);return 0;}
   if((id==114||id==115)&&code==EN_CHANGE&&!galEditing&&galDuration>0){if(galReadRangeEdits()){galFillRanges();galUpdateEstimate();InvalidateRect(galFilm,NULL,FALSE);}return 0;}
   if(id==102&&galInput[0]){if(galPlayer){MFP_MEDIAPLAYER_STATE state;IMFPMediaPlayer_GetState(galPlayer,&state);if(state==MFP_MEDIAPLAYER_STATE_PLAYING)IMFPMediaPlayer_Pause(galPlayer);else IMFPMediaPlayer_Play(galPlayer);}else if(!galPreviewThread||WaitForSingleObject(galPreviewThread,0)==WAIT_OBJECT_0)galPreviewStart(0,1);else InterlockedExchange(&galPreviewPaused,!galPreviewPaused);galUpdateClock(galCurrentSeconds());}
   if(id==103&&galInput[0])ShellExecuteW(w,L"open",galInput,NULL,NULL,SW_SHOWNORMAL);

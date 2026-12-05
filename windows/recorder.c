@@ -312,6 +312,7 @@ static LRESULT CALLBACK proc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         uiScroll(1,LOWORD(wp),HIWORD(wp));return 0;
     case WM_DPICHANGED:uiDpi=HIWORD(wp);uiFonts();uiLayout(1);appScaleChanged();return 0;
     case WM_COMMAND:
+        if(LOWORD(wp)>=1000&&LOWORD(wp)<1009){uiScaleCommand(LOWORD(wp));return 0;}
         if(LOWORD(wp)==11){uiThemeMenu();return 0;}
         if(LOWORD(wp)==7){uiScaleMenu();return 0;}
         if(LOWORD(wp)==24&&uiIdle){uiDiagramMode=4;controls(1);status(L"Несколько отдельных окон: схема режима. Запись пока недоступна.");for(int i=0;i<5;i++)InvalidateRect(uiMode[i],NULL,FALSE);InvalidateRect(window,NULL,FALSE);return 0;}
