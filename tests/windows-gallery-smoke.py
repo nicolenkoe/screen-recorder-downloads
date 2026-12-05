@@ -44,7 +44,7 @@ try:
  print('PASS: desktop shortcut resolves to persistent installed EXE',flush=True)
  msg(main,3);g=wait(lambda:u.FindWindowW('RecorderGallery',None));time.sleep(.5);u.PostMessageW(g,0x10,0,0);wait(lambda:not u.FindWindowW('RecorderGallery',None))
  ff=pathlib.Path(os.environ['LOCALAPPDATA'])/'ScreenRecorder/ffmpeg-7.1-bundled.exe';folder=pathlib.Path(os.environ['USERPROFILE'])/'Videos/ScreenRecorder';folder.mkdir(parents=True,exist_ok=True)
- for i,d in enumerate([.4,2,6]):S.run([str(ff),'-v','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=15','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t',str(d),'-c:v','libx264','-threads','2','-pix_fmt','yuv420p','-c:a','aac',str(folder/f'fixture_{i}.mp4')],check=True)
+ for i,d in enumerate([.4,2,35]):S.run([str(ff),'-v','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=15','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t',str(d),'-c:v','libx264','-threads','2','-pix_fmt','yuv420p','-c:a','aac',str(folder/f'fixture_{i}.mp4')],check=True)
  for cycle in range(3):
   msg(main,3);g=wait(lambda:u.FindWindowW('RecorderGallery',None));lst=wait(lambda:u.GetDlgItem(g,101));wait(lambda:send(lst,0x1004,0,0)>=3)
   for i in [0,1,2,1,0]:
@@ -64,11 +64,12 @@ try:
    before_export=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:bool(set(folder.glob('*.mp4'))-before_export),45);exported=next(iter(set(folder.glob('*.mp4'))-before_export));assert exported.stat().st_size<=32000000
    S.run([str(ff),'-v','error','-i',str(exported),'-f','null','-'],check=True,timeout=20);print('PASS: sticky Save and playable <=32,000,000-byte export',exported.stat().st_size,flush=True)
    # Low resolution and optional independent <=32MB parts.
-   quality=u.GetDlgItem(g,149);send(quality,0x14e,5,0);msg(g,149|(1<<16));msg(g,152);time.sleep(.2)
+   quality=u.GetDlgItem(g,149);send(quality,0x14e,1,0);msg(g,149|(1<<16));msg(g,152);time.sleep(.2)
    split_before=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:bool(set(folder.glob('*.mp4'))-split_before),45)
+   assert len(set(folder.glob('*.mp4'))-split_before)>=2
    for part in set(folder.glob('*.mp4'))-split_before:
     assert 0<part.stat().st_size<=32000000;S.run([str(ff),'-v','error','-i',str(part),'-f','null','-'],check=True,timeout=20)
-   msg(g,152);print('PASS: 360p independently playable parts <=32,000,000 bytes',flush=True)
+   msg(g,152);print('PASS: multiple independently playable parts <=32,000,000 bytes',flush=True)
   u.PostMessageW(g,0x10,0,0);wait(lambda:not u.FindWindowW('RecorderGallery',None));print('PASS: gallery open/select/play/pause/close cycle',cycle,flush=True)
  # Exercise a freshly recorded file, including automatic gallery opening.
  for source in [4,5]:send(u.GetDlgItem(main,source),0x00f1,0,0)
