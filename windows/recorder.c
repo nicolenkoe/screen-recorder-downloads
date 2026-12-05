@@ -56,7 +56,7 @@ static LONG WINAPI appCrashLog(EXCEPTION_POINTERS *e){
 #include "recording_overlay.h"
 static void appThemeChanged(void){if(gal){SetClassLongPtrW(gal,GCLP_HBRBACKGROUND,(LONG_PTR)uiBgBrush);uiDarkTitleBar(gal);ListView_SetBkColor(galList,UI_BG);ListView_SetTextBkColor(galList,UI_BG);ListView_SetTextColor(galList,UI_TEXT);RedrawWindow(gal,NULL,NULL,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);}}
 static BOOL CALLBACK appScaleChild(HWND child,LPARAM value){SendMessageW(child,WM_SETFONT,value,TRUE);return TRUE;}
-static void appScaleChanged(void){if(gal){EnumChildWindows(gal,appScaleChild,(LPARAM)uiFont);galScrollY=0;RECT area;SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);SetWindowPos(gal,NULL,0,0,min(G(1280),area.right-area.left),min(G(980),area.bottom-area.top),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);galLayout();InvalidateRect(gal,NULL,TRUE);}}
+static void appScaleChanged(void){if(gal){EnumChildWindows(gal,appScaleChild,(LPARAM)uiFont);galRescaleLibrary();galScrollY=0;RECT area;SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);SetWindowPos(gal,NULL,0,0,min(G(1280),area.right-area.left),min(G(980),area.bottom-area.top),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);galLayout();InvalidateRect(gal,NULL,TRUE);}}
 static void status(const wchar_t *s) { SetWindowTextW(statusLabel,s); }
 static void controls(int idle) {
     uiIdle=idle;for(int i=0;i<5;i++)if(uiMode[i])EnableWindow(uiMode[i],idle);

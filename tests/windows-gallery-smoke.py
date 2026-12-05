@@ -65,6 +65,7 @@ try:
     choose_scale(index,percent)
     def box(control):
      rc=W.RECT();u.GetWindowRect(u.GetDlgItem(g,control),C.byref(rc));return rc
+    assert box(153).right<=box(104).left
     ordered=[149,152,150,104,0]
     for first,second in zip(ordered,ordered[1:]):assert box(first).bottom<=box(second).top,(percent,first,second)
     ordered=[143,140,141,144,101]
@@ -78,7 +79,8 @@ try:
    print('PASS: shared editor scale 75 percent and restore 100 percent',flush=True)
    # Save/quality remain on-screen, export is playable and below the upload cap.
    client=W.RECT();u.GetClientRect(g,C.byref(client));save=u.GetDlgItem(g,104);rect=W.RECT();u.GetWindowRect(save,C.byref(rect));point=W.POINT(rect.left,rect.bottom);u.ScreenToClient(g,C.byref(point));assert point.y<=client.bottom
-   before_export=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:'Копия сохранена' in text(u.GetDlgItem(g,0)),45);exported=next(iter(set(folder.glob('*.mp4'))-before_export));assert exported.stat().st_size<=32000000
+   cache_folder=pathlib.Path(os.environ['LOCALAPPDATA'])/'ScreenRecorder';cached_before=set(cache_folder.glob('trim_*.mp4'));msg(g,153);wait(lambda:'Размер рассчитан' in text(u.GetDlgItem(g,0)),90);cached=next(iter(set(cache_folder.glob('trim_*.mp4'))-cached_before));cached_bytes=cached.read_bytes();assert f'{len(cached_bytes)/1000000:.2f}' in text(u.GetDlgItem(g,150));print('PASS: size calculated from real encoded bytes',len(cached_bytes),flush=True)
+   before_export=set(folder.glob('*.mp4'));msg(g,104);wait(lambda:'Копия сохранена' in text(u.GetDlgItem(g,0)),45);exported=next(iter(set(folder.glob('*.mp4'))-before_export));assert exported.stat().st_size<=32000000;assert exported.read_bytes()==cached_bytes;print("PASS: Save reuses calculated file byte-for-byte",flush=True)
    S.run([str(ff),'-v','error','-i',str(exported),'-f','null','-'],check=True,timeout=20);print('PASS: sticky Save and playable <=32,000,000-byte export',exported.stat().st_size,flush=True)
    # Low resolution and optional independent <=32MB parts.
    quality=u.GetDlgItem(g,149);send(quality,0x14e,1,0);msg(g,149|(1<<16));msg(g,152);time.sleep(.2)
