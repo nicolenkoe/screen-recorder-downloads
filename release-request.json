@@ -1,1 +1,1 @@
-{"channel":"experimental","reason":"Android compression, exact file size and independently playable 32MB parts with external video import","request":"2026-12-06-android-export-media3"}
+{"channel":"experimental","reason":"Android compression including portrait videos, exact size, parts, external import and preserved editor state on scale changes","request":"2026-12-06-android-export-portrait-validation"}
