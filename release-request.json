@@ -1,1 +1,1 @@
-{"channel":"experimental","reason":"Android compression including portrait videos, exact size, parts, external import and preserved editor state on scale changes","request":"2026-12-06-android-export-portrait-validation"}
+{"channel":"experimental","reason":"Android compression, portrait resolution, exact size, parts and scale-to-export end-to-end validation","request":"2026-12-06-android-export-editor-restoration"}

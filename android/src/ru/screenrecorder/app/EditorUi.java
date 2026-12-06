@@ -25,6 +25,7 @@ final class EditorUi {
   exportFooter();
   final VideoView current=video;video.setOnPreparedListener(p->{if(closed||video!=current)return;player=p;duration=video.getDuration()/1000.;if(ranges.isEmpty())ranges.add(new double[]{0,duration});fields();video.seekTo(Math.max(1,restorePosition));if(thumbnails[0]==null)thumbnails();handler.post(tick);});
   video.setOnErrorListener((m,w,e)->{if(closed||video!=current)return true;a.message("Не удалось воспроизвести файл. Поддержка формата зависит от Android.");return true;});
+  if(duration>0&&!ranges.isEmpty())fields();
  }
  void pauseSettings(){
   if(busy||duration<=0)return;EditText seconds=new EditText(a);seconds.setInputType(8194);seconds.setText(a.prefs.getString("pauseRetain","1"));
