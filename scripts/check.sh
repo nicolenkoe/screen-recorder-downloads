@@ -8,6 +8,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d build/tests android/src/ru/scre
 java -cp build/tests ru.screenrecorder.app.AndroidEditTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d build/tests android/src/ru/screenrecorder/app/RecordingControls.java tests/RecordingControlsTest.java
 java -cp build/tests ru.screenrecorder.app.RecordingControlsTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d build/tests android/src/ru/screenrecorder/app/ExportPolicy.java tests/ExportPolicyTest.java
+java -cp build/tests ru.screenrecorder.app.ExportPolicyTest
 python3 - <<'PY'
 from pathlib import Path
 import xml.etree.ElementTree as ET

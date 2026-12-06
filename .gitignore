@@ -3,3 +3,6 @@ build/
 *.jks
 *.keystore
 local.properties
+
+.gradle/
+android/test-assets/

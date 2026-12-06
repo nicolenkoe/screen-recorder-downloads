@@ -26,6 +26,26 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Enable KVM for Android validation
+        run: sudo chmod a+rw /dev/kvm
+      - name: Generate external video fixture
+        run: bash scripts/android-test-fixture.sh
+      - name: Verify real Android transcoding, split files, cancellation and import
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/gradle.sh :android:connectedDebugAndroidTest
+      - name: Retain Android test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-export-runtime-checks
+          path: android/build/reports/androidTests/
       - name: Restore signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -76,7 +96,7 @@ jobs:
           APK_NAME=$(cat build/android/asset-name.txt)
           FLAGS=()
           if [ "$CHANNEL" != stable ]; then FLAGS+=(--prerelease); fi
-          gh release create "$TAG" "build/android/$APK_NAME" build/android/update.json --title "Android 0.1.$RUN_NUMBER ($CHANNEL)" --notes "Tap the version number on the home screen to check for updates. Explicit checks show progress feedback, remain explicit if an automatic check is already running, and can offer an already downloaded update despite an earlier Later choice. Signed APK; existing recording and editor features preserved. Experimental: device runtime validation remains pending." "${FLAGS[@]}"
+          gh release create "$TAG" "build/android/$APK_NAME" build/android/update.json --title "Android 0.1.$RUN_NUMBER ($CHANNEL)" --notes "Android video compression and exact measured export size; original/1080p/720p/480p/360p/240p choices; each saved file capped at 32,000,000 bytes; optional independently playable parts, cached calculation reused on Save, share saved outputs, import via Open document and Android Share/Open with. Media3 re-encoding preserves sound and selected ranges. Adds shared small text scales including 60 and 90 percent and keeps export controls pinned. Native Android emulator export/import/cancellation tests gate signing and publication. Device codecs can vary; unsupported files fail without changing the source." "${FLAGS[@]}"
       - name: Remove private files
         if: always()
         run: rm -rf .private
